@@ -1,0 +1,655 @@
+/* On-demand 256 KiB paging modes, storage primitives, and MicroVM/FnCall/FullVM cluster suites. */
+(function () {
+  "use strict";
+
+  const parts = (window.STRATABOX_DATA_PARTS = window.STRATABOX_DATA_PARTS || {});
+  const COLORS = parts.colors || {
+    top: "#FF9F1D",
+    mid: "#4090A5",
+    bot: "#2E427C",
+    wordmark: "#3A3E43",
+  };
+
+  const CLUSTER_HOST_EN = parts.clusterHostEn || "";
+  const CLUSTER_HOST_ZH = parts.clusterHostZh || "";
+  const ACTIVE_CELLS = [3, 12, 27, 41, 52];
+
+  const PAGING_MODES = {
+    eager: {
+      fetchedCells: 64,
+      cachedCells: 0,
+      usefulCells: 5,
+      wastedCells: 59,
+      activeIndices: ACTIVE_CELLS,
+      en: {
+        tab: "Eager tar.gz pull",
+        chunksText: "64 / 64 (100%)",
+        statIoText: "Full archive unpack",
+        writeAmpText: "100% unpacked upfront",
+        densityText: "Bottlenecked by disk IOPS",
+        summary:
+          "Pulls and unpacks 100% of every image layer upfront even though agent rollouts read only 4.2% to 13.3% of blocks (5 / 64 = 7.8% shown), saturating node disk IOPS during concurrent bursts.",
+        statNote:
+          "Full archive unpack pulls and writes all 64 chunks (16 MiB slice) before the first command runs, leaving 59 chunks unread.",
+      },
+      zh: {
+        tab: "全量 tar.gz 拉取",
+        chunksText: "64 / 64 (100%)",
+        statIoText: "全量归档解包",
+        writeAmpText: "100% 预先落盘解压",
+        densityText: "受限于节点磁盘 IOPS",
+        summary:
+          "启动前强制拉取并解包 100% 镜像层数据，而智能体单次 Rollout 实际仅读取 4.2%–13.3% 数据块（图示 5 / 64 = 7.8%），高并发突发时迅速打满节点磁盘 IOPS。",
+        statNote: "首条命令执行前需拉取并解压全部 64 个数据块（16 MiB 切片），其中 59 块从未被读取。",
+      },
+    },
+    cold: {
+      fetchedCells: 5,
+      cachedCells: 5,
+      usefulCells: 5,
+      wastedCells: 0,
+      activeIndices: ACTIVE_CELLS,
+      en: {
+        tab: "On-demand cold L2",
+        chunksText: "5 / 64 (7.8%)",
+        statIoText: "0 remote reads (local meta.erofs)",
+        writeAmpText: "Only touched 256 KiB chunks (-92.2%)",
+        densityText: "1,068.7 /s container burst",
+        summary:
+          "Across a 64-chunk (16 MiB) slice with a 7.8% sparse working set (paper §4.4: 4.2%–13.3%), fuse.stratabox singleflight-fetches only the 5 touched 256 KiB chunks into the node-local L2 cache, skipping 92.2% of unread blocks.",
+        statNote:
+          "Prefetched local meta.erofs serves stat() and directory walks with 0 remote data chunk reads.",
+      },
+      zh: {
+        tab: "按需分页（冷 L2）",
+        chunksText: "5 / 64 (7.8%)",
+        statIoText: "0 次远端读取 (本地 meta.erofs)",
+        writeAmpText: "仅写入触及的 256 KiB 块 (-92.2%)",
+        densityText: "1,068.7 /s 容器突发吞吐",
+        summary:
+          "在 64 块（16 MiB）镜像切片与 7.8% 稀疏工作集（论文 §4.4 实测 4.2%–13.3%）下，fuse.stratabox 通过 Singleflight 仅按需拉取触及的 5 个 256 KiB 块落盘至节点 L2 缓存，跳过 92.2% 未读数据块。",
+        statNote: "本地预取的 meta.erofs 直接承接 stat() 与目录遍历，实现 0 次远端数据块读取。",
+      },
+    },
+    warm: {
+      fetchedCells: 0,
+      cachedCells: 5,
+      usefulCells: 5,
+      wastedCells: 0,
+      activeIndices: ACTIVE_CELLS,
+      en: {
+        tab: "On-demand warm L2",
+        chunksText: "0 / 64 (100% L2 hit)",
+        statIoText: "0 remote reads (local meta.erofs)",
+        writeAmpText: "0.00 MiB written (shared page cache)",
+        densityText: "~13 MiB/ctr (40k) · ~19 MiB/uVM (4.5k)",
+        summary:
+          "Subsequent rollouts hit the persistent node-local L2 cache and shared EROFS page cache with zero remote transfers and zero disk writes, packing 40,000 live containers (~13 MiB/ctr) and 4,535 live MicroVM clones (~19 MiB/VM) across 10 Edges.",
+        statNote:
+          "100% node-local L2 cache hits with shared EROFS / DAX host page cache across co-located sandboxes.",
+      },
+      zh: {
+        tab: "按需分页（热 L2）",
+        chunksText: "0 / 64 (100% 命中 L2)",
+        statIoText: "0 次远端读取 (本地 meta.erofs)",
+        writeAmpText: "0.00 MiB 写入 (共享页缓存)",
+        densityText: "~13 MiB/容器 (40k) · ~19 MiB/uVM (4.5k)",
+        summary:
+          "后续 Rollout 直接命中节点持久化 L2 缓存与共享 EROFS 页缓存，实现零远端传输与零本地写入，支撑 10 节点集群并发运行 40,000 个容器（~13 MiB/容器）与 4,535 台克隆微虚拟机（~19 MiB/VM）。",
+        statNote: "100% 命中节点持久化 L2 缓存，同机沙箱直接共享宿主机 EROFS / DAX 物理页缓存。",
+      },
+    },
+  };
+
+  const STORAGE_PILLARS = [
+    {
+      id: "erofs",
+      en: {
+        title: "Loop-free composable EROFS",
+        body: "Mount immutable Base, Workspace, and Toolkit layers natively via file-backed Linux EROFS without consuming /dev/loop devices.",
+        detail:
+          "DashMap mount deduplication shares 3 read-only mounts across all concurrent containers; offline compaction merges base layers up to 3 GiB while preserving OverlayFS whiteouts.",
+      },
+      zh: {
+        title: "零 Loop 原生可组合 EROFS",
+        body: "直接利用 Linux 文件后端 EROFS 原生挂载不可变 Base、Workspace 与 Toolkit 层，零 /dev/loop 设备消耗。",
+        detail:
+          "通过 DashMap 引用计数让并发容器共享 3 个只读挂载实例；离线层合并支持 3 GiB 上限并完整保留 OverlayFS whiteout 语义。",
+      },
+    },
+    {
+      id: "fuse",
+      en: {
+        title: "Zero-config hf:// & s3:// 256 KiB Range pager",
+        body: "Stream touched 256 KiB chunks directly from Hugging Face (hf://) or S3 over HTTP Range (206 Partial Content) — zero Docker daemon or pre-pulls.",
+        detail:
+          "Boots 50 3-layer SWE-bench sandboxes cold in 9.7s fetching 166.0 MiB of 103.1 GiB (-99.84%), backed by a refcounted 85% -> 70% L2 LRU evictor and auto OCI-to-EROFS remote cache.",
+      },
+      zh: {
+        title: "零配置 hf:// 与 s3:// 256 KiB Range 分页引擎",
+        body: "直接经 Hugging Face（hf://）或 S3 HTTP Range（206 Partial Content）按 256 KiB 块按需直拉——无需本地 Docker 守护进程或预拉镜像。",
+        detail:
+          "实测 9.7 秒冷启动 50 个三层 SWE-bench 沙箱，仅拉取 166.0 MiB / 103.1 GiB（省 99.84% 带宽），内置引用计数 85% -> 70% 水位 L2 LRU 淘汰与 OCI 自动转缓存。",
+      },
+    },
+    {
+      id: "cow",
+      en: {
+        title: "Cross-node UFFD -> file VM snapshots & fork",
+        body: "Push 256 KiB sparse VM snapshots to S3/3FS: cold nodes boot the 1st clone via UFFD demand-paging while streaming to local cache so clones 2..N share MAP_PRIVATE (~19 MiB/VM).",
+        detail:
+          "Supports sub-second sandbox.fork(N) branching across Container, MicroVm, and FullVm, plus scrubbed pack_diff upperdir sealing.",
+      },
+      zh: {
+        title: "跨节点 UFFD -> file 弹性快照与平行分叉",
+        body: "将 256 KiB 稀疏 VM 快照推至 S3/3FS：冷节点首台克隆走 UFFD 网络按需缺页秒起，后台落盘后第 2..N 台自动切回 file 共享页缓存（~19 MiB/VM）。",
+        detail:
+          "全后端统一支持 sandbox.fork(N) 平行宇宙轨迹分叉，配合 pack_diff 强制清洗构建密钥后固化为只读 EROFS 层。",
+      },
+    },
+  ];
+
+  const BENCHMARKS = {
+    hf_swebench: {
+      scale: "log",
+      en: {
+        tab: "hf:// SWE-bench 9.7s",
+        title: "50 concurrent 3-layer SWE-bench sandboxes over zero-config hf:// HTTP Range",
+        unit: "MiB network / storage footprint (log10 scale, lower is better)",
+        hostNote:
+          "Dataset: hf://datasets/stratabox/swebench-erofs (180 princeton-nlp/SWE-bench_Verified tasks across django, pytest, sympy). 3-layer EROFS stack: swebench/base:ubuntu22 + shared Conda swebench/tk:* + per-task swebench/ws:*.",
+        takeaway:
+          "3-layer EROFS deduplication compresses 180 SWE-bench Verified environments from 369.8 GiB logical size into 25.1 GiB (14.74x). Booting 50 concurrent sandboxes cold over hf:// HTTP Range (206 Partial Content) and verifying pytest + /testbed targets completes in 9.7s (local/LAN mirror) while fetching just 166.0 MiB out of 103.1 GiB (99.84% network saved) with ~1,702 MiB total host RAM delta across all 50 live containers.",
+        headers: [
+          "Provisioning strategy",
+          "Live sandboxes",
+          "Cold boot wall",
+          "Logical size",
+          "Network I/O fetched",
+          "Bandwidth saved",
+          "Host RAM delta (50)",
+        ],
+        rows: [
+          [
+            "Eager OCI / Docker pull (50 tasks)",
+            "50",
+            "Minutes (IOPS bound)",
+            "103.1 GiB",
+            "105,574 MiB (103.1 GiB)",
+            "0.0%",
+            "~50+ GiB",
+          ],
+          [
+            "StrataBox hf:// 3-layer HTTP Range",
+            "50 / 50 verified",
+            "9.7 s (pytest + /testbed)",
+            "103.1 GiB",
+            "166.0 MiB (206 Range)",
+            "99.84% saved",
+            "~1,702 MiB (~34 MiB/sbx)",
+          ],
+          [
+            "Full 180-task corpus dedup (3-layer)",
+            "180 repos/tasks",
+            "5-file publish-dir layout",
+            "369.8 GiB",
+            "25,702 MiB published (25.1 GiB)",
+            "14.74x compression",
+            "0 chunk_*.bin files",
+          ],
+        ],
+      },
+      zh: {
+        tab: "hf:// SWE-bench 9.7 秒",
+        title: "零配置 hf:// HTTP Range 并发冷启动 50 个三层 SWE-bench 沙箱",
+        unit: "网络拉取 / 存储体积 MiB（对数刻度，越低越好）",
+        hostNote:
+          "公开数据集：hf://datasets/stratabox/swebench-erofs（覆盖 princeton-nlp/SWE-bench_Verified 中 django、pytest、sympy 共 180 个真实任务）。三层 EROFS 组合：swebench/base:ubuntu22 + 共享 Conda swebench/tk:* + 单任务代码仓 swebench/ws:*。",
+        takeaway:
+          "三层可组合 EROFS 去重将 180 个 SWE-bench 真实评测环境从 369.8 GiB 逻辑体积压缩 14.74 倍至 25.1 GiB；从空缓存经 hf:// HTTP Range（206 Partial Content）并发冷启动 50 个沙箱并跑通 pytest 与 /testbed 源码校验仅需 9.7 秒（局域网/镜像源），实际网络传输仅 166.0 MiB / 103.1 GiB（节省 99.84% 带宽），50 个存活容器总宿主机内存增量仅 ~1,702 MiB。",
+        headers: [
+          "镜像供给策略",
+          "并发沙箱数",
+          "冷启动总耗时",
+          "逻辑镜像体积",
+          "实际网络拉取",
+          "带宽与体积节省",
+          "50 沙箱总内存增量",
+        ],
+        rows: [
+          [
+            "传统全量 OCI / Docker 拉取",
+            "50",
+            "数分钟（磁盘 IOPS 受限）",
+            "103.1 GiB",
+            "105,574 MiB (103.1 GiB)",
+            "0.0%",
+            "~50+ GiB",
+          ],
+          [
+            "StrataBox hf:// 三层 HTTP Range",
+            "50 / 50 校验通过",
+            "9.7 秒（含 pytest 校验）",
+            "103.1 GiB",
+            "166.0 MiB (206 Range)",
+            "节省 99.84%",
+            "~1,702 MiB (~34 MiB/沙箱)",
+          ],
+          [
+            "180 任务全量语料三层去重",
+            "180 个评测任务",
+            "5 文件连续 publish-dir",
+            "369.8 GiB",
+            "发布体积 25.1 GiB",
+            "压缩 14.74x",
+            "零 chunk_*.bin 碎片",
+          ],
+        ],
+      },
+      bars: [
+        {
+          labelEn: "Eager OCI pull (50 SWE-bench)",
+          labelZh: "传统全量拉取 (50 SWE-bench)",
+          value: 105574,
+          baseline: 105574,
+          accent: "#8A9BB5",
+          valueText: "103.1 GiB (100% pull)",
+          valueTextZh: "103.1 GiB (全量拉取)",
+        },
+        {
+          labelEn: "180-task 3-layer hf:// dataset",
+          labelZh: "180 任务三层去重总集 (369.8G -> 25.1G)",
+          value: 25702,
+          baseline: 105574,
+          accent: COLORS.bot,
+          valueText: "25.1 GiB (14.74x dedup)",
+          valueTextZh: "25.1 GiB (14.74x 去重)",
+        },
+        {
+          labelEn: "StrataBox hf:// cold boot (50)",
+          labelZh: "StrataBox hf:// 50 沙箱按需拉取",
+          value: 166,
+          baseline: 105574,
+          accent: COLORS.top,
+          valueText: "166.0 MiB (9.7s, -99.84%)",
+          valueTextZh: "166.0 MiB (9.7秒, 省99.84%)",
+        },
+      ],
+    },
+    microvm: {
+      en: {
+        tab: "Slim MicroVM & clone",
+        title: "10-Edge Firecracker MicroVM (256 MiB spec): physical host RAM per live VM",
+        unit: "MiB physical RAM / VM (lower is better)",
+        hostNote: CLUSTER_HOST_EN,
+        takeaway:
+          "Replacing the 67.72 MiB generic kernel with the 15.75 MiB 7.0.0-stratabox-microvm kernel (+74.7% 1k rate to 131.7/s, 1,494 ms 4k p50, ~63 MiB/VM) and adding 10-Edge file-backed snapshot cloning with cached_snapshots Power-of-k affinity reaches 189.5/s (2.51x), cuts 4k create p50 5.4x to 567 ms, and drops physical RAM 7.3x to ~19 MiB/VM across 4,535 live VMs with 49.7–54.1 GiB free RAM/node (plus 599/599 on 3/10 subset affinity).",
+        headers: [
+          "Mode (10 × n2-standard-16)",
+          "1k burst rate",
+          "2k rate / min free RAM",
+          "4k create p50 / p99",
+          "Peak live VMs",
+          "Free RAM / node at peak",
+          "Physical RAM / VM",
+        ],
+        rows: [
+          [
+            "R1 cold boot (67.72 MiB generic)",
+            "75.4 /s (13.27 s)",
+            "64.8 /s · 18.37 GiB",
+            "3,064 / 8,720 ms",
+            "4,200 (0 leaks)",
+            "4.30–6.89 GiB",
+            "~138 MiB (1.0x)",
+          ],
+          [
+            "R2 cold boot (15.75 MiB slim)",
+            "131.7 /s (+74.7%)",
+            "120.4 /s (+85.8%) · 46.05 GiB",
+            "1,494 / 5,651 ms (-51.2%)",
+            "4,155 (0 leaks)",
+            "31.57–33.41 GiB",
+            "~63 MiB (2.2x lower)",
+          ],
+          [
+            "R2 10-Edge file snapshot clone",
+            "189.5 /s (2.51x)",
+            "139.1 /s (2.15x) · 52.35 GiB",
+            "567 / 3,460 ms (5.4x faster)",
+            "4,535 (0 leaks)",
+            "49.7–54.1 GiB",
+            "~19 MiB (7.3x lower)",
+          ],
+          [
+            "R2 3/10-Edge subset affinity",
+            "42.3 /s (3 nodes)",
+            "599 / 599 on target (100%)",
+            "4,371 / 8,210 ms (600)",
+            "599 (0 off-target)",
+            "49.28 GiB (7 idle @ 0.16% CPU)",
+            "cached_snapshots Power-of-k",
+          ],
+        ],
+      },
+      zh: {
+        tab: "精简内核与快照克隆",
+        title: "10 节点 Firecracker 微虚拟机（256 MiB 规格）：单 VM 实测物理内存",
+        unit: "MiB 物理内存 / VM（越低越好）",
+        hostNote: CLUSTER_HOST_ZH,
+        takeaway:
+          "将 67.72 MiB 通用内核替换为 15.75 MiB 7.0.0-stratabox-microvm 精简内核后，千台冷启速率提升 74.7%（131.7/s）、4k 创建 p50 降至 1,494 ms（~63 MiB/VM）；结合 10 节点文件快照克隆与 cached_snapshots Power-of-k 亲和调度，突发速率达 189.5/s（2.51x），4k p50 提速 5.4 倍至 567 ms，单 VM 物理内存骤降 7.3 倍至 ~19 MiB，4,535 台并发下每节点仍余 49.7–54.1 GiB 空闲内存（3/10 子集亲和 599/599 精准命中）。",
+        headers: [
+          "运行模式（10 × n2-standard-16）",
+          "1k 突发速率",
+          "2k 速率 / 最低余量",
+          "4k 创建 p50 / p99",
+          "峰值存活 VM",
+          "峰值单节点空闲内存",
+          "单 VM 物理内存",
+        ],
+        rows: [
+          [
+            "R1 冷启动（67.72 MiB 通用内核）",
+            "75.4 /s (13.27 s)",
+            "64.8 /s · 18.37 GiB",
+            "3,064 / 8,720 ms",
+            "4,200（0 泄漏）",
+            "4.30–6.89 GiB",
+            "~138 MiB (1.0x)",
+          ],
+          [
+            "R2 冷启动（15.75 MiB 精简内核）",
+            "131.7 /s (+74.7%)",
+            "120.4 /s (+85.8%) · 46.05 GiB",
+            "1,494 / 5,651 ms (-51.2%)",
+            "4,155（0 泄漏）",
+            "31.57–33.41 GiB",
+            "~63 MiB（降 2.2 倍）",
+          ],
+          [
+            "R2 10 节点 file 快照克隆",
+            "189.5 /s (2.51x)",
+            "139.1 /s (2.15x) · 52.35 GiB",
+            "567 / 3,460 ms（快 5.4 倍）",
+            "4,535（0 泄漏）",
+            "49.7–54.1 GiB",
+            "~19 MiB（降 7.3 倍）",
+          ],
+          [
+            "R2 3/10 节点子集快照亲和",
+            "42.3 /s（仅 3 节点）",
+            "599 / 599 精准命中 (100%)",
+            "4,371 / 8,210 ms (600)",
+            "599（0 越界）",
+            "49.28 GiB（7 空闲节点 0.16% CPU）",
+            "cached_snapshots Power-of-k",
+          ],
+        ],
+      },
+      bars: [
+        {
+          labelEn: "R1 67.72M generic cold",
+          labelZh: "R1 67.72M 通用冷启",
+          value: 138,
+          baseline: 138,
+          accent: "#8A9BB5",
+          valueText: "~138 MiB (75.4/s)",
+        },
+        {
+          labelEn: "R2 15.75M slim cold",
+          labelZh: "R2 15.75M 精简冷启",
+          value: 63,
+          baseline: 138,
+          accent: COLORS.top,
+          valueText: "~63 MiB (2.2x, 131.7/s)",
+          valueTextZh: "~63 MiB (降2.2x, 131.7/s)",
+        },
+        {
+          labelEn: "R2 10-Edge file clone",
+          labelZh: "R2 10 节点快照克隆",
+          value: 19,
+          baseline: 138,
+          accent: COLORS.mid,
+          valueText: "~19 MiB (7.3x, 189.5/s)",
+          valueTextZh: "~19 MiB (降7.3x, 189.5/s)",
+        },
+      ],
+    },
+    fncall_fullvm: {
+      scale: "log",
+      en: {
+        tab: "56k QPS FnCall & FullVM",
+        title: "10-Edge stateless FnCall QPS sweep and QEMU 8.2.2 FullVM scale-out",
+        unit: "Cluster QPS / live FullVMs (log10 scale, 0 leaks)",
+        hostNote: CLUSTER_HOST_EN,
+        takeaway:
+          "Warm Python FnCall pools peak at 56,104 QPS (c=512, 6.18 / 28.84 ms p50/p99, 1.00x skew, 100% warm hit) and sustain 54,649 QPS at c=1,024 and 45,553 QPS at c=2,048. On QEMU 8.2.2 with 16,384-CID RAII AF_VSOCK leases, FullVm scales from 300 -> 900 (39.8/s) -> 1,600 / 1,600 live VMs (~265 MiB/VM, 167.6 ms exec p99, 973 ms -> 241.5 ms QMP pause/auto-resume freeing 8.56 GiB) and cleanly characterizes the 2,000-VM physical cliff with 0 leaks.",
+        headers: [
+          "Workload & step",
+          "Completed / live",
+          "Rate / QPS",
+          "Create or E2E p50 / p99",
+          "Exec / warm hit",
+          "RAM / skew",
+          "Leaked",
+        ],
+        rows: [
+          [
+            "FnCall c=512 (10 Edges)",
+            "20,000 / 20,000",
+            "56,104 QPS (0.36 s)",
+            "6.18 / 28.84 ms E2E",
+            "100.0% warm hit",
+            "Constant pool · 1.00x",
+            "0",
+          ],
+          [
+            "FnCall c=1,024 (10 Edges)",
+            "35,000 / 35,000",
+            "54,649 QPS (0.64 s)",
+            "12.85 / 71.00 ms E2E",
+            "100.0% warm hit",
+            "Constant pool · 1.00x",
+            "0",
+          ],
+          [
+            "FnCall c=2,048 (10 Edges)",
+            "50,000 / 50,000",
+            "45,553 QPS (1.10 s)",
+            "22.29 / 92.73 ms E2E",
+            "100.0% warm hit",
+            "Constant pool · 1.01x",
+            "0",
+          ],
+          [
+            "FullVm 300 (QEMU 8.2.2)",
+            "300 / 300",
+            "35.4/s (8.47 s)",
+            "3,059.1 / 4,422.3 ms",
+            "300/300 (48.3 ms p99)",
+            "~265 MiB/VM · 1.62x",
+            "0",
+          ],
+          [
+            "FullVm 900 peak rate",
+            "900 / 900",
+            "39.8/s (22.64 s)",
+            "2,904.7 / 4,232.2 ms",
+            "900/900 (56.4 ms p99)",
+            "~265 MiB/VM · 1.10x",
+            "0",
+          ],
+          [
+            "FullVm 1,600 zero-error",
+            "1,600 / 1,600",
+            "22.1/s (72.51 s)",
+            "3,381.8 / 17,876.6 ms",
+            "1.6k/1.6k (167.6 ms p99)",
+            "~265 MiB (14.73 GiB free)",
+            "0",
+          ],
+          [
+            "FullVm QMP pause -> resume",
+            "30 / 30 batch",
+            "8.56 GiB freed",
+            "973 ms -> 241.5 ms p50",
+            "100% AF_VSOCK resumed",
+            "16,384-CID RAII lease",
+            "0",
+          ],
+          [
+            "FullVm 2,000 physical cliff",
+            "2,000 booted (9.48 s del)",
+            "16.2/s (123.16 s)",
+            "3,961.3 / 22,030.5 ms",
+            "1,803/2,000 (9.85% cliff)",
+            "98.9% CPU · 5.06 GiB free",
+            "0",
+          ],
+        ],
+      },
+      zh: {
+        tab: "56k QPS 函数池与 FullVM",
+        title: "10 节点无状态 FnCall 并发扫描与 QEMU 8.2.2 FullVM 扩展曲线",
+        unit: "集群 QPS / 并发存活 FullVM（对数刻度，0 泄漏）",
+        hostNote: CLUSTER_HOST_ZH,
+        takeaway:
+          "预热 Python FnCall 池在 c=512 时峰值达 56,104 QPS（端到端 p50/p99 6.18 / 28.84 ms、1.00x 均衡、100% 热命中），c=1,024 与 c=2,048 下分别维持 54,649 QPS 与 45,553 QPS。基于 QEMU 8.2.2 与 16,384 容量 RAII AF_VSOCK 租约池，FullVm 从 300 -> 900（峰值 39.8/s）平稳扩展至 1,600 / 1,600 零错并发（~265 MiB/VM、exec p99 167.6 ms、QMP 暂停/唤醒 973 ms -> 241.5 ms 释放 8.56 GiB），并完整刻画 2,000 台物理极限拐点且 0 泄漏。",
+        headers: [
+          "负载与阶梯",
+          "完成 / 存活数",
+          "吞吐率 / QPS",
+          "创建或端到端 p50 / p99",
+          "Exec / 暖池命中",
+          "内存 / 均衡度",
+          "泄漏",
+        ],
+        rows: [
+          [
+            "FnCall c=512（10 节点）",
+            "20,000 / 20,000",
+            "56,104 QPS (0.36 s)",
+            "6.18 / 28.84 ms 端到端",
+            "100.0% 热命中",
+            "常驻暖池 · 1.00x",
+            "0",
+          ],
+          [
+            "FnCall c=1,024（10 节点）",
+            "35,000 / 35,000",
+            "54,649 QPS (0.64 s)",
+            "12.85 / 71.00 ms 端到端",
+            "100.0% 热命中",
+            "常驻暖池 · 1.00x",
+            "0",
+          ],
+          [
+            "FnCall c=2,048（10 节点）",
+            "50,000 / 50,000",
+            "45,553 QPS (1.10 s)",
+            "22.29 / 92.73 ms 端到端",
+            "100.0% 热命中",
+            "常驻暖池 · 1.01x",
+            "0",
+          ],
+          [
+            "FullVm 300（QEMU 8.2.2）",
+            "300 / 300",
+            "35.4/s (8.47 s)",
+            "3,059.1 / 4,422.3 ms",
+            "300/300 (48.3 ms p99)",
+            "~265 MiB/VM · 1.62x",
+            "0",
+          ],
+          [
+            "FullVm 900 峰值速率",
+            "900 / 900",
+            "39.8/s (22.64 s)",
+            "2,904.7 / 4,232.2 ms",
+            "900/900 (56.4 ms p99)",
+            "~265 MiB/VM · 1.10x",
+            "0",
+          ],
+          [
+            "FullVm 1,600 零错上限",
+            "1,600 / 1,600",
+            "22.1/s (72.51 s)",
+            "3,381.8 / 17,876.6 ms",
+            "1.6k/1.6k (167.6 ms p99)",
+            "~265 MiB（余 14.73 GiB）",
+            "0",
+          ],
+          [
+            "FullVm QMP 暂停 -> 唤醒",
+            "30 / 30 批量",
+            "释放 8.56 GiB",
+            "973 ms -> 241.5 ms p50",
+            "100% AF_VSOCK 恢复",
+            "16,384 CID RAII 租约",
+            "0",
+          ],
+          [
+            "FullVm 2,000 物理拐点",
+            "2,000 全部启动（9.48 s 销毁）",
+            "16.2/s (123.16 s)",
+            "3,961.3 / 22,030.5 ms",
+            "1,803/2,000（9.85% 超时）",
+            "98.9% CPU · 余 5.06 GiB",
+            "0",
+          ],
+        ],
+      },
+      bars: [
+        {
+          labelEn: "FnCall (c=512, 10 Edges)",
+          labelZh: "FnCall (c=512, 10 节点)",
+          value: 56104,
+          baseline: 56104,
+          accent: COLORS.top,
+          valueText: "56,104 QPS (6.18ms p50)",
+        },
+        {
+          labelEn: "FnCall (c=1,024, 10 Edges)",
+          labelZh: "FnCall (c=1,024, 10 节点)",
+          value: 54649,
+          baseline: 56104,
+          accent: "#E68A12",
+          valueText: "54,649 QPS (1.00x)",
+        },
+        {
+          labelEn: "FnCall (c=2,048, 10 Edges)",
+          labelZh: "FnCall (c=2,048, 10 节点)",
+          value: 45553,
+          baseline: 56104,
+          accent: COLORS.mid,
+          valueText: "45,553 QPS (100% warm)",
+          valueTextZh: "45,553 QPS (100% 命中)",
+        },
+        {
+          labelEn: "FullVm zero-error (10 Edges)",
+          labelZh: "FullVm 零错峰值 (10 节点)",
+          value: 1600,
+          baseline: 56104,
+          accent: COLORS.bot,
+          valueText: "1,600 / 1,600 (39.8/s)",
+        },
+        {
+          labelEn: "FullVm physical cliff",
+          labelZh: "FullVm 物理极限拐点",
+          value: 2000,
+          baseline: 56104,
+          accent: "#64748B",
+          valueText: "2,000 booted (0 leaks)",
+          valueTextZh: "2,000 启动 (0 泄漏)",
+        },
+      ],
+    },
+  };
+
+  Object.assign(parts, {
+    pagingModes: PAGING_MODES,
+    storagePillars: STORAGE_PILLARS,
+    benchmarks: BENCHMARKS,
+  });
+})();
