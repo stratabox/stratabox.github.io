@@ -4,20 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StrataBox: Elastic Sandboxes Built for Agent Scale</title>
-  <meta name="description" content="Open-source high-density composable elastic sandbox platform in Rust with Python, Rust, Go, TypeScript SDKs, and verl/Harbor integrations. Boot 50 SWE-bench sandboxes in 9.7s over zero-config hf:// HTTP Range, fork trajectories, attach via WebSocket PTY (stratabox ssh), and scale to 40,000 live containers and 4,535 Firecracker MicroVMs.">
+  <meta name="description" content="Open-source high-density composable elastic sandbox platform in Rust with Python, Rust, Go, TypeScript SDKs, and verl/Harbor integrations. Stream 5 public hf:// EROFS suites (2,675 tasks, 98.10%–99.90% network saved; 50 SWE-bench Verified sandboxes in 9.7s), fork trajectories, attach via WebSocket PTY (stratabox ssh), and scale to 40,000 live containers and 4,535 Firecracker MicroVMs.">
   <link rel="canonical" href="https://stratabox.github.io/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StrataBox">
   <meta property="og:url" content="https://stratabox.github.io/">
   <meta property="og:title" content="StrataBox — Elastic Sandboxes Built for Agentic RL Scale">
-  <meta property="og:description" content="Open-source Rust sandbox runtime inspired by DeepSeek DSec (arXiv:2609.22978): zero-config hf:// HTTP Range (50 SWE-bench sandboxes in 9.7s, -99.84% network), sandbox.fork branching, WebSocket PTY (stratabox ssh), wildcard preview URLs, L7 Time-Machine gateway, verl/Harbor adapters, 56,104 FnCall QPS, and 40,000 live containers.">
+  <meta property="og:description" content="Open-source Rust sandbox runtime inspired by DeepSeek DSec (arXiv:2609.22978): zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks, 98.10%–99.90% network saved), sandbox.fork branching, WebSocket PTY (stratabox ssh), wildcard preview URLs, L7 Time-Machine gateway, verl/Harbor adapters, 56,104 FnCall QPS, and 40,000 live containers.">
   <meta property="og:image" content="https://stratabox.github.io/assets/og-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="StrataBox — High-density composable elastic sandbox infrastructure for agentic RL">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="StrataBox — Elastic Sandboxes Built for Agentic RL Scale">
-  <meta name="twitter:description" content="Open-source Rust sandbox runtime: zero-config hf:// HTTP Range (50 SWE-bench sandboxes in 9.7s), sandbox.fork, WebSocket PTY (stratabox ssh), L7 Time-Machine gateway, verl/Harbor, 56,104 FnCall QPS, and 40,000 live containers.">
+  <meta name="twitter:description" content="Open-source Rust sandbox runtime: zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks, 98.10%–99.90% network saved), sandbox.fork, WebSocket PTY (stratabox ssh), L7 Time-Machine gateway, verl/Harbor, 56,104 FnCall QPS, and 40,000 live containers.">
   <meta name="twitter:image" content="https://stratabox.github.io/assets/og-preview.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -88,7 +88,7 @@
       <div class="container hero-inner">
         <div class="hero-header">
           <h1 class="hero-title" data-i18n="hero.title">Elastic sandboxes built for agent scale</h1>
-          <p class="hero-copy" data-i18n="hero.subtitle">Boot 50 SWE-bench sandboxes in 9.7s over zero-config hf:// HTTP Range, branch trajectories via sandbox.fork, attach over WebSocket PTY (stratabox ssh) &amp; wildcard preview URLs, and scale to 40,000 live containers, 4,535 Firecracker MicroVMs, and 56,104 FnCall QPS.</p>
+          <p class="hero-copy" data-i18n="hero.subtitle">Stream 5 public hf:// EROFS suites (2,675 tasks, 98.10%–99.90% network saved; 50 SWE-bench Verified sandboxes in 9.7s), branch trajectories via sandbox.fork, attach over WebSocket PTY (stratabox ssh) &amp; preview URLs, and scale to 40,000 live containers, 4,535 MicroVMs, and 56,104 FnCall QPS.</p>
           <div class="hero-actions">
             <a href="#quickstart" class="btn-primary" data-i18n="hero.cta">Get started</a>
           </div>
@@ -264,7 +264,7 @@ async with StrataBoxClient() as client:
       <div class="container">
         <div class="section-header">
           <h2 data-i18n="storage.title">Load only the blocks each rollout touches</h2>
-          <p class="section-intro" data-i18n="storage.subtitle">Rollouts read 4.2% to 13.3% of an image. Prefetch compact EROFS metadata locally and page 256 KiB chunks through pure-Rust FUSE.</p>
+          <p class="section-intro" data-i18n="storage.subtitle">Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks directly from hf:// or s3:// over HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -&gt; 2.66 TiB) — saving 98.10%–99.90% of network I/O (99.64% on 50 SWE-bench Verified sandboxes).</p>
         </div>
         <div id="paging-tabs" class="segmented-control segmented-dark" role="tablist" aria-label="Layer loading mode">
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="paging-stage" data-mode="eager">Eager tar.gz pull</button>
@@ -304,9 +304,9 @@ async with StrataBoxClient() as client:
               <p class="pillar-detail">DashMap mount deduplication shares 3 read-only mounts across all concurrent containers; offline compaction merges base layers up to 3 GiB while preserving OverlayFS whiteouts.</p>
             </article>
             <article class="pillar-item">
-              <h4 class="pillar-title">Pure-Rust /dev/fuse 256 KiB pager</h4>
-              <p class="pillar-body">Multi-device --blobdev images keep compact meta.erofs locally while fuse.stratabox intercepts kernel reads on demand in 256 KiB chunks.</p>
-              <p class="pillar-detail">Singleflight coalescing deduplicates concurrent misses into a persistent node-local L2 cache, keeping stat() and directory walks strictly local.</p>
+              <h4 class="pillar-title">Zero-config hf:// &amp; s3:// 256 KiB Range pager</h4>
+              <p class="pillar-body">Stream touched 256 KiB chunks directly from Hugging Face (hf://) or S3 over HTTP Range (206 Partial Content) — zero Docker daemon or pre-pulls.</p>
+              <p class="pillar-detail">Verified across 5 public hf:// suites (2,675 tasks, 5.20 TiB -&gt; 2.66 TiB EROFS), saving 98.10%–99.90% cold-boot network transfer (e.g., 558.5 MiB / 151.5 GiB = 99.64% on 50 SWE-bench Verified sandboxes; 9.7s on LAN mirror), backed by an 85% -&gt; 70% L2 LRU evictor.</p>
             </article>
             <article class="pillar-item">
               <h4 class="pillar-title">VM CoW blocks and scrubbed pack_diff</h4>
@@ -322,11 +322,11 @@ async with StrataBoxClient() as client:
       <div class="container">
         <div class="section-header">
           <h2 data-i18n="benchmarks.title">Pack dense sandboxes without noisy neighbors</h2>
-          <p class="section-intro" data-i18n="benchmarks.subtitle">Verified across multi-node 10-Edge (10 × n2-standard-16) and 4-Edge (4 × n2-standard-32) GCP Spot clusters up to 192 vCPUs and 768 GiB RAM, coordinating all four isolation backends with zero resource leaks.</p>
+          <p class="section-intro" data-i18n="benchmarks.subtitle">Verified across 10-Edge (10 × n2-standard-16) and 4-Edge GCP Spot clusters up to 192 vCPUs / 768 GiB RAM plus 5 public hf:// EROFS suites (2,675 tasks) with zero resource leaks.</p>
         </div>
         <div id="bench-tabs" class="segmented-control" role="tablist" aria-label="Benchmark suites">
           <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" aria-controls="bench-layout" data-bench="cluster">10-Edge fleet headline</button>
-          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="bench-layout" data-bench="hf_swebench">hf:// SWE-bench 9.7s</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="bench-layout" data-bench="hf_swebench">hf:// 5-Suite EROFS</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="bench-layout" data-bench="containers">40k Container scale-out</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="bench-layout" data-bench="microvm">Slim MicroVM &amp; clone</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="bench-layout" data-bench="fncall_fullvm">56k QPS FnCall &amp; FullVM</button>
@@ -438,12 +438,12 @@ async with StrataBoxClient() as client:
       <div class="container">
         <div class="section-header">
           <h2 data-i18n="quickstart.title">Start a local cluster in three commands</h2>
-          <p class="section-intro" data-i18n="quickstart.subtitle">Build the Rust binaries, launch a multi-edge local cluster, import OCI images into chunked EROFS layers, and drive workloads from Python, Rust, Go, or TypeScript.</p>
+          <p class="section-intro" data-i18n="quickstart.subtitle">Install prebuilt binaries in one line, point directly at hf://datasets/stratabox/swebench-verified-erofs (or any of the 5 public EROFS suites), attach via stratabox ssh, fork trajectories, and drive workloads from Python, Rust, Go, TypeScript, verl, or Harbor.</p>
         </div>
         <div id="qs-tabs" class="segmented-control" role="tablist" aria-label="Quick start steps">
-          <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" aria-controls="qs-panel" data-qs="install">1. Build and install</button>
-          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="qs-panel" data-qs="cluster">2. Start cluster</button>
-          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="qs-panel" data-qs="oci">3. Import OCI layers</button>
+          <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" aria-controls="qs-panel" data-qs="install">1. Install CLI &amp; SDK</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="qs-panel" data-qs="cluster">2. Zero-config hf:// &amp; SSH</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="qs-panel" data-qs="oci">3. Publish hf:// &amp; OCI layers</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="qs-panel" data-qs="sdk">4. Run SDK</button>
         </div>
         <div id="qs-panel" class="code-panel" role="tabpanel">
@@ -459,19 +459,19 @@ async with StrataBoxClient() as client:
           <div class="code-panel-head">
             <div class="code-meta">
               <span id="qs-lang" class="code-lang">bash</span>
-              <span id="qs-desc" class="code-desc">Compile release binaries for stratabox-agent and stratabox-daemon, then install your preferred SDK.</span>
+              <span id="qs-desc" class="code-desc">Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent binaries for x86_64/aarch64 Linux in one line (or build from source with Cargo), then add your preferred SDK.</span>
             </div>
             <button type="button" id="qs-copy-btn" class="copy-btn">Copy</button>
           </div>
-          <pre class="code-pre"><code id="qs-code"># 1. Build release binaries: in-sandbox agent and cluster/node CLI
-cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+          <pre class="code-pre"><code id="qs-code"># 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
+curl -fsSL https://stratabox.github.io/install.sh | sh
+# Optional: build from source with Cargo instead
+# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
 
-# 2. (Optional) Build 100% static musl stratabox-agent for Alpine or scratch images
-CC_x86_64_unknown_linux_musl=gcc cargo build --locked --release \
-  --target x86_64-unknown-linux-musl -p stratabox-agent
-
-# 3. Install the official Python SDK (requires Python 3.11+)
-pip install stratabox</code></pre>
+# 2. Install the official Python SDK (requires Python 3.11+)
+pip install stratabox
+# Or install directly from GitHub:
+# pip install "git+https://github.com/stratabox/stratabox-sdk-python.git"</code></pre>
         </div>
         <div class="subsection-block">
           <h3 class="subsection-title" data-i18n="quickstart.sdksTitle">Official SDKs</h3>

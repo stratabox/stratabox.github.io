@@ -174,14 +174,12 @@
         python: {
           lang: "bash",
           filename: "install_python.sh",
-          code: `# 1. Build release binaries (in-sandbox agent and cluster/node CLI)
-cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+          code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
+curl -fsSL https://stratabox.github.io/install.sh | sh
+# Optional: build from source with Cargo instead
+# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
 
-# 2. (Optional) Build a 100% static zero-glibc musl stratabox-agent for Alpine / FROM scratch
-CC_x86_64_unknown_linux_musl=gcc cargo build --locked --release \\
-  --target x86_64-unknown-linux-musl -p stratabox-agent
-
-# 3. Install the official Python SDK (requires Python 3.11+)
+# 2. Install the official Python SDK (requires Python 3.11+)
 pip install stratabox
 # Or install directly from GitHub:
 # pip install "git+https://github.com/stratabox/stratabox-sdk-python.git"`,
@@ -189,78 +187,72 @@ pip install stratabox
         rust: {
           lang: "bash",
           filename: "install_rust.sh",
-          code: `# 1. Build release binaries (in-sandbox agent and cluster/node CLI)
-cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+          code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
+curl -fsSL https://stratabox.github.io/install.sh | sh
+# Optional: build from source with Cargo instead
+# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
 
-# 2. (Optional) Build a 100% static zero-glibc musl stratabox-agent for Alpine / FROM scratch
-CC_x86_64_unknown_linux_musl=gcc cargo build --locked --release \\
-  --target x86_64-unknown-linux-musl -p stratabox-agent
-
-# 3. Add the official async Rust SDK to your Cargo project
+# 2. Add the official async Rust SDK to your Cargo project
 cargo add stratabox-sdk tokio --features tokio/rt-multi-thread,tokio/macros`,
         },
         go: {
           lang: "bash",
           filename: "install_go.sh",
-          code: `# 1. Build release binaries (in-sandbox agent and cluster/node CLI)
-cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+          code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
+curl -fsSL https://stratabox.github.io/install.sh | sh
+# Optional: build from source with Cargo instead
+# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
 
-# 2. (Optional) Build a 100% static zero-glibc musl stratabox-agent for Alpine / FROM scratch
-CC_x86_64_unknown_linux_musl=gcc cargo build --locked --release \\
-  --target x86_64-unknown-linux-musl -p stratabox-agent
-
-# 3. Install the zero-dependency Go SDK (Go 1.22+)
+# 2. Install the zero-dependency Go SDK (Go 1.22+)
 go get github.com/stratabox/stratabox-sdk-go`,
         },
         ts: {
           lang: "bash",
           filename: "install_ts.sh",
-          code: `# 1. Build release binaries (in-sandbox agent and cluster/node CLI)
-cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+          code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
+curl -fsSL https://stratabox.github.io/install.sh | sh
+# Optional: build from source with Cargo instead
+# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
 
-# 2. (Optional) Build a 100% static zero-glibc musl stratabox-agent for Alpine / FROM scratch
-CC_x86_64_unknown_linux_musl=gcc cargo build --locked --release \\
-  --target x86_64-unknown-linux-musl -p stratabox-agent
-
-# 3. Install the zero-dependency TypeScript / JS SDK (Node.js 20+)
+# 2. Install the zero-dependency TypeScript / JS SDK (Node.js 20+)
 npm install @stratabox/sdk`,
         },
       },
       en: {
-        tab: "1. Build and install",
+        tab: "1. Install CLI & SDK",
         summary:
-          "Compile stratabox-agent and stratabox-daemon in release mode, optionally build the static musl guest agent, and install your preferred SDK.",
+          "Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent binaries for x86_64/aarch64 Linux in one line (or build from source with Cargo), then add your preferred SDK.",
       },
       zh: {
-        tab: "1. 编译与安装",
+        tab: "1. 安装 CLI 与 SDK",
         summary:
-          "编译发布版 stratabox-agent 与 stratabox-daemon，可选构建全静态 musl 沙箱代理，并安装对应语言的官方 SDK。",
+          "一行命令安装 x86_64 / aarch64 Linux 预编译 stratabox、stratabox-daemon 与全静态 musl stratabox-agent（亦可选 Cargo 源码编译），再安装对应语言官方 SDK。",
       },
     },
     cluster: {
       lang: "bash",
-      code: `# Zero-config hf:// cluster: boot 50 3-layer SWE-bench sandboxes over HTTP Range in ~9.7s
-export STRATABOX_REMOTE_URI="hf://datasets/stratabox/swebench-erofs"
-./target/release/stratabox cluster --listen 127.0.0.1:18080 --edges 1
+      code: `# Zero-config hf:// cluster: stream any of 5 public EROFS suites (2,675 tasks) over HTTP Range
+export STRATABOX_REMOTE_URI="hf://datasets/stratabox/swebench-verified-erofs"
+stratabox cluster --listen 127.0.0.1:18080 --edges 1
 python3 examples/swebench_50_boot_demo.py
 
 # Attach an interactive full-duplex PTY terminal (with live SIGWINCH resize) to any sandbox
-./target/release/stratabox ssh stratabox-edge-01-ctr-9f4a21`,
+stratabox ssh stratabox-edge-01-ctr-9f4a21`,
       en: {
         tab: "2. Zero-config hf:// & SSH",
         summary:
-          "Point directly at a public Hugging Face EROFS dataset to boot 50 SWE-bench sandboxes without Docker, and attach live terminals via stratabox ssh.",
+          "Point directly at any of the 5 public Hugging Face EROFS datasets (SWE-bench Verified/Multilingual/Pro, LiveCodeBench, Terminal-Bench) without Docker, and attach live terminals via stratabox ssh.",
       },
       zh: {
         tab: "2. 零配置 hf:// 与 SSH",
         summary:
-          "一行环境变量直连 Hugging Face 公开 EROFS 数据集秒级拉起 50 个 SWE-bench 沙箱，并通过 stratabox ssh 打开全双工交互式终端。",
+          "一行环境变量直连 5 套 Hugging Face 公开 EROFS 基准（覆盖 2,675 个任务，免 Docker），并通过 stratabox ssh 打开全双工交互式终端。",
       },
     },
     oci: {
       lang: "bash",
       code: `# Publish any Docker/OCI image or directory in HF-friendly 5-file contiguous Range layout
-./target/release/stratabox layer publish-dir \\
+stratabox layer publish-dir \\
   --source docker:ubuntu:22.04 \\
   --layer-id swebench/base:ubuntu22 \\
   --kind base \\
@@ -268,7 +260,7 @@ python3 examples/swebench_50_boot_demo.py
 hf upload-large-folder my-org/my-erofs-dataset ./hf_export --repo-type=dataset
 
 # Or import a local OCI image into 256 KiB multi-device meta.erofs + data.blob layers
-./target/release/stratabox layer import-oci \\
+stratabox layer import-oci \\
   --source docker:python:3.12-slim \\
   --output-dir /var/tmp/stratabox-layers/python312 \\
   --layer-id base/python:3.12-slim \\

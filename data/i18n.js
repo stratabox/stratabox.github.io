@@ -95,7 +95,7 @@
 
       "hero.title": "Elastic sandboxes built for agent scale",
       "hero.subtitle":
-        "Boot 50 SWE-bench sandboxes in 9.7s over zero-config hf:// HTTP Range, branch trajectories via sandbox.fork, attach over WebSocket PTY (stratabox ssh) & wildcard preview URLs, and scale to 40,000 live containers, 4,535 Firecracker MicroVMs, and 56,104 FnCall QPS.",
+        "Stream 5 public hf:// EROFS suites (2,675 tasks, 98.10%–99.90% network saved; 50 SWE-bench Verified sandboxes in 9.7s), branch trajectories via sandbox.fork, attach over WebSocket PTY (stratabox ssh) & preview URLs, and scale to 40,000 live containers, 4,535 MicroVMs, and 56,104 FnCall QPS.",
       "hero.cta": "Get started",
       "hero.stageHint": "Select a stratum to inspect the runtime stack",
 
@@ -106,12 +106,12 @@
 
       "storage.title": "Load only the blocks each rollout touches",
       "storage.subtitle":
-        "Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks directly from hf:// or s3:// over HTTP Range — booting 50 3-layer SWE-bench sandboxes in 9.7s while saving 99.84% of network I/O.",
+        "Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks directly from hf:// or s3:// over HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -> 2.66 TiB) — saving 98.10%–99.90% of network I/O (99.64% on 50 SWE-bench Verified sandboxes).",
       "storage.pillarsTitle": "Three storage primitives",
 
       "benchmarks.title": "Pack dense sandboxes without noisy neighbors",
       "benchmarks.subtitle":
-        "Verified across 10-Edge (10 × n2-standard-16) and 4-Edge GCP Spot clusters up to 192 vCPUs / 768 GiB RAM plus zero-config hf:// SWE-bench cold-boot suites with zero resource leaks.",
+        "Verified across 10-Edge (10 × n2-standard-16) and 4-Edge GCP Spot clusters up to 192 vCPUs / 768 GiB RAM plus 5 public hf:// EROFS suites (2,675 tasks) with zero resource leaks.",
       "benchmarks.hostNote": CLUSTER_HOST_EN,
 
       "security.title": "Confine untrusted root workloads in depth",
@@ -125,7 +125,7 @@
 
       "quickstart.title": "Start a local cluster in three commands",
       "quickstart.subtitle":
-        "Point directly at hf://datasets/stratabox/swebench-erofs or local EROFS layers, attach via stratabox ssh, fork trajectories, and drive workloads from Python, Rust, Go, TypeScript, verl, or Harbor.",
+        "Install prebuilt binaries in one line, point directly at hf://datasets/stratabox/swebench-verified-erofs (or any of the 5 public EROFS suites), attach via stratabox ssh, fork trajectories, and drive workloads from Python, Rust, Go, TypeScript, verl, or Harbor.",
       "quickstart.sdksTitle": "Official SDKs",
       "quickstart.cratesTitle": "Workspace architecture & RL integrations",
 
@@ -149,7 +149,7 @@
 
       "hero.title": "为智能体规模而生的弹性沙箱",
       "hero.subtitle":
-        "零配置直连 hf:// HTTP Range 9.7 秒冷启 50 个 SWE-bench 沙箱（省 99.84% 带宽），支持 sandbox.fork 平行分叉、全双工 WebSocket PTY（stratabox ssh）、泛域名端口预览与 L7 时间机器防污染网关，实测承载 40,000 容器、4,535 台微虚拟机与 56,104 QPS 函数吞吐。",
+        "零配置直连 5 套公开 hf:// EROFS 基准（2,675 任务，节省 98.10%–99.90% 带宽；50 个 SWE-bench Verified 沙箱 9.7 秒冷启），支持 sandbox.fork 平行分叉、WebSocket PTY（stratabox ssh）、端口预览与 L7 时间机器防污染网关，实测承载 40,000 容器、4,535 台微虚拟机与 56,104 QPS。",
       "hero.cta": "快速开始",
       "hero.stageHint": "点击任意层级查看运行时技术栈",
 
@@ -160,12 +160,12 @@
 
       "storage.title": "只加载每次推理真正触及的数据块",
       "storage.subtitle":
-        "单次 Rollout 仅读取镜像 4.2%–13.3% 数据。原生支持 hf:// 与 s3:// HTTP Range 按 256 KiB 直拉——9.7 秒并发冷启 50 个三层 SWE-bench 沙箱，节省 99.84% 网络带宽。",
+        "单次 Rollout 仅读取镜像 4.2%–13.3% 数据。原生支持 hf:// 与 s3:// HTTP Range 按 256 KiB 直拉，覆盖 5 套公开 EROFS 基准（2,675 任务，5.20 TiB -> 2.66 TiB），节省 98.10%–99.90% 网络带宽（50 个 SWE-bench Verified 沙箱省 99.64%）。",
       "storage.pillarsTitle": "三大核心存储原语",
 
       "benchmarks.title": "高密度混部同时守住延迟确定性",
       "benchmarks.subtitle":
-        "经 10 节点（10 × n2-standard-16）与 4 节点 GCP Spot 集群（192 vCPU / 768 GiB）及 hf:// SWE-bench 零配置冷启全量实测验证，覆盖四大后端且全程零资源泄漏。",
+        "经 10 节点（10 × n2-standard-16）与 4 节点 GCP Spot 集群（192 vCPU / 768 GiB）及 5 套公开 hf:// EROFS 基准（2,675 任务）实测验证，覆盖四大后端且全程零资源泄漏。",
       "benchmarks.hostNote": CLUSTER_HOST_ZH,
 
       "security.title": "面向不可信 Root 负载的纵深隔离",
@@ -179,7 +179,7 @@
 
       "quickstart.title": "三条命令启动完整本地沙箱集群",
       "quickstart.subtitle":
-        "零配置直连 hf://datasets/stratabox/swebench-erofs 或导入本地 OCI 层，支持 stratabox ssh 终端直连、sandbox.fork 分叉，并通过四语言 SDK、verl 或 Harbor 驱动训练评测。",
+        "一行命令安装预编译二进制后，零配置直连 hf://datasets/stratabox/swebench-verified-erofs（及 5 套官方 EROFS 基准）或本地 OCI 层，支持 stratabox ssh 终端直连、sandbox.fork 分叉，并通过四语言 SDK、verl 或 Harbor 驱动训练评测。",
       "quickstart.sdksTitle": "官方多语言 SDK",
       "quickstart.cratesTitle": "工作区架构与 RL 生态集成",
 
@@ -300,11 +300,11 @@
         tab: "Composable storage",
         title: "Zero-config hf:// & s3:// EROFS paging in 256 KiB chunks",
         summary:
-          "Point directly at hf:// or s3:// repositories: fuse.stratabox prefetches compact meta.erofs locally and HTTP-Range streams only touched 256 KiB chunks — booting 50 3-layer SWE-bench sandboxes in 9.7s (166.0 MiB / 103.1 GiB, -99.84% network).",
+          "Point directly at hf:// or s3:// repositories: fuse.stratabox prefetches compact meta.erofs locally and HTTP-Range streams only touched 256 KiB chunks across 5 public EROFS suites (2,675 tasks, 3,878 layers), saving 98.10%–99.90% of cold-boot network I/O.",
         flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (256 KiB L2) -> OverlayFS",
         specs: [
-          { label: "50 SWE-bench cold boot", value: "9.7s ready · 166.0 MiB / 103.1 GiB (-99.84% network)" },
-          { label: "Cross-repo layer dedup", value: "50 images: 369.8 GiB -> 25.1 GiB (14.74x deduplication)" },
+          { label: "5-suite hf:// cold boot", value: "98.10%–99.90% net saved (Verified: 558.5 MiB / 151.5 GiB, 9.7s LAN)" },
+          { label: "5-suite EROFS corpus", value: "2,675 tasks · 3,878 layers: 5.20 TiB -> 2.66 TiB (LCB 144.95x)" },
           { label: "Shared mount density", value: "Loop-free EROFS · 40,000 live containers (~13 MiB/ctr)" },
         ],
       },
@@ -312,11 +312,11 @@
         tab: "可组合存储",
         title: "零配置 hf:// 与 s3:// 原生 EROFS 256 KiB 按需分页",
         summary:
-          "零配置直连 hf:// 或 s3:// 仓库：fuse.stratabox 本地预取紧凑 meta.erofs 并通过 HTTP Range 按需拉取触及的 256 KiB 数据块——9.7 秒并发冷启 50 个三层 SWE-bench 沙箱（仅拉 166.0 MiB / 103.1 GiB，省 99.84% 带宽）。",
+          "零配置直连 hf:// 或 s3:// 仓库：fuse.stratabox 本地预取紧凑 meta.erofs 并通过 HTTP Range 按需拉取触及的 256 KiB 数据块，覆盖 5 套公开 EROFS 基准（2,675 任务、3,878 层），冷启动节省 98.10%–99.90% 网络带宽。",
         flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (256 KiB L2) -> OverlayFS",
         specs: [
-          { label: "50 个 SWE-bench 冷启", value: "9.7 秒全就绪 · 166.0 MiB / 103.1 GiB（省 99.84% 带宽）" },
-          { label: "跨仓库三层去重压缩", value: "50 个镜像：369.8 GiB -> 25.1 GiB（14.74x 去重）" },
+          { label: "5 套基准 hf:// 冷启", value: "省 98.10%–99.90% 带宽（Verified: 558.5 MiB / 151.5 GiB，局域网 9.7 秒）" },
+          { label: "5 套 EROFS 总集去重", value: "2,675 任务 · 3,878 层：5.20 TiB -> 2.66 TiB（LCB 144.95x）" },
           { label: "共享挂载实测密度", value: "零 Loop EROFS · 40,000 实时容器（~13 MiB/容器）" },
         ],
       },
