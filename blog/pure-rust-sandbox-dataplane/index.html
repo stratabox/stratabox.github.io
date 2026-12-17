@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Writing a Linux Sandbox Data Plane in Rust: EROFS, ublk, Cgroup eBPF, and openat2</title>
+  <meta name="description" content="Notes from building StrataBox's Linux sandbox data plane in Rust: 256 KiB HTTP Range EROFS paging over /dev/fuse, OverlayBD on ublk io_uring, a single global cgroup v2 eBPF firewall, and openat2 reads on frozen containers.">
+  <link rel="canonical" href="https://stratabox.github.io/blog/pure-rust-sandbox-dataplane/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="StrataBox">
+  <meta property="og:url" content="https://stratabox.github.io/blog/pure-rust-sandbox-dataplane/">
+  <meta property="og:title" content="Writing a Linux Sandbox Data Plane in Rust: EROFS, ublk, Cgroup eBPF, and openat2">
+  <meta property="og:description" content="Notes from building StrataBox's Linux sandbox data plane in Rust: 256 KiB HTTP Range EROFS paging over /dev/fuse, OverlayBD on ublk io_uring, global cgroup v2 eBPF HASH_OF_MAPS, and openat2 frozen I/O.">
+  <meta property="og:image" content="https://stratabox.github.io/assets/og-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Writing a Linux Sandbox Data Plane in Rust: EROFS, ublk, Cgroup eBPF, and openat2">
+  <meta name="twitter:description" content="Notes from building StrataBox's Linux sandbox data plane in Rust: EROFS over HTTP Range, ublk io_uring, global cgroup v2 eBPF, and openat2.">
+  <meta name="twitter:image" content="https://stratabox.github.io/assets/og-preview.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="../../assets/favicon.png">
+  <link rel="stylesheet" href="../../css/base.css">
+  <style>
+    .article-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--header-height);
+      background: rgba(247, 249, 252, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .article-header-inner {
+      max-width: 960px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--wordmark-ink);
+    }
+    .header-links {
+      display: inline-flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .header-links a {
+      text-decoration: none;
+    }
+    .header-links a:hover {
+      color: var(--navy-deep);
+    }
+    .article-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 48px 24px 96px;
+    }
+    .article-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+    }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--navy-deep);
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .article-title {
+      margin: 0 0 18px;
+      font-size: clamp(1.9rem, 3.5vw, 2.55rem);
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      color: var(--navy-deep);
+    }
+    .article-lead {
+      margin: 0 0 32px;
+      font-size: 1.1rem;
+      line-height: 1.68;
+      color: var(--ink-muted);
+    }
+    .toc-card {
+      margin: 0 0 36px;
+      padding: 16px 20px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .toc-card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+    .toc-card ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 4px;
+      font-size: 0.94rem;
+    }
+    .toc-card a {
+      color: var(--stratabox-bot);
+      text-decoration: none;
+    }
+    .toc-card a:hover {
+      text-decoration: underline;
+    }
+    .prose h2 {
+      margin: 44px 0 14px;
+      font-size: 1.48rem;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--navy-deep);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .prose h3 {
+      margin: 28px 0 10px;
+      font-size: 1.14rem;
+      color: var(--navy-deep);
+    }
+    .prose p {
+      margin: 0 0 16px;
+      line-height: 1.76;
+    }
+    .prose ul, .prose ol {
+      margin: 0 0 18px;
+      padding-left: 22px;
+      line-height: 1.72;
+    }
+    .prose li {
+      margin-bottom: 6px;
+    }
+    .prose a {
+      color: var(--stratabox-bot);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+    .prose code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--bg-subtle);
+      color: var(--navy-deep);
+      padding: 1.5px 5px;
+      border-radius: 5px;
+    }
+    .prose pre {
+      margin: 20px 0 24px;
+      padding: 18px 20px;
+      border-radius: 10px;
+      background: var(--navy-code);
+      color: var(--ink-on-dark);
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      line-height: 1.56;
+      font-size: 0.85rem;
+    }
+    .prose pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+    .code-caption {
+      margin: -16px 0 22px;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+    .note-box {
+      margin: 22px 0;
+      padding: 15px 18px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--stratabox-mid);
+      font-size: 0.96rem;
+    }
+    .note-box p:last-child {
+      margin-bottom: 0;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 20px 0 24px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .prose table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .prose th, .prose td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .prose th {
+      background: var(--bg-subtle);
+      color: var(--navy-deep);
+      font-weight: 700;
+    }
+    .prose tr:last-child td {
+      border-bottom: none;
+    }
+    .figure-card {
+      margin: 24px 0 28px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .figure-card figcaption {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+    .article-footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+    @media (max-width: 640px) {
+      .article-shell {
+        padding: 32px 16px 64px;
+      }
+      .header-links {
+        gap: 12px;
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="article-header">
+    <div class="article-header-inner">
+      <a href="../../" class="brand-link" aria-label="StrataBox home">
+        <img src="../../assets/stratabox-icon.png" alt="StrataBox icon" width="30" height="30">
+        <span>stratabox</span>
+      </a>
+      <nav class="header-links" aria-label="Article navigation">
+        <a href="../../">Home</a>
+        <a href="https://github.com/stratabox/stratabox" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/stratabox/stratabox/releases/tag/v0.2.0" target="_blank" rel="noopener noreferrer">v0.2.0</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="article-shell">
+    <article class="prose">
+      <div class="article-meta">
+        <span class="meta-pill">Engineering Notes</span>
+        <span class="meta-pill">Rust 1.88+ · Linux 6.12+</span>
+        <time datetime="2026-12-17">December 17, 2026</time>
+      </div>
+
+      <h1 class="article-title">Writing a Linux Sandbox Data Plane in Rust: EROFS, ublk, Cgroup eBPF, and openat2</h1>
+      <p class="article-lead">
+        While building <a href="https://github.com/stratabox/stratabox">StrataBox</a> (v0.2.0, MIT / Apache-2.0), we moved most of the Linux sandbox data plane onto direct <code>libc</code> syscalls in Rust instead of shelling out to <code>dockerd</code>, <code>ip</code>, <code>nft</code>, or C bindings like <code>libfuse</code> and <code>libbpf</code>. This post walks through four parts of that code: on-demand EROFS paging over HTTP <code>Range</code>, a <code>ublk</code> (<code>io_uring</code>) block driver for OverlayBD VM disks, a node-global cgroup v2 eBPF firewall, and host-side <code>openat2</code> reads on frozen containers.
+      </p>
+
+      <nav class="toc-card" aria-label="Table of contents">
+        <strong>Sections</strong>
+        <ol>
+          <li><a href="#context">The workload shape</a></li>
+          <li><a href="#erofs-fuse">1. EROFS + /dev/fuse paging over HTTP Range</a></li>
+          <li><a href="#overlaybd-ublk">2. OverlayBD + Linux ublk via raw io_uring</a></li>
+          <li><a href="#global-ebpf">3. One global cgroup v2 eBPF pair with HASH_OF_MAPS</a></li>
+          <li><a href="#openat2">4. Reading frozen containers with SYS_openat2</a></li>
+          <li><a href="#benchmarks">5. Numbers from a 10-node cluster</a></li>
+          <li><a href="#limits">6. Rough edges and limits</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="context">The workload shape</h2>
+      <p>
+        StrataBox follows the design in the DeepSeek Elastic Compute paper (DSec, arXiv:2609.22978). It runs four backends (warm-pool <code>FnCall</code>, Linux <code>Container</code>, Firecracker <code>MicroVm</code>, and QEMU/KVM <code>FullVm</code>) behind a stateless control plane. The workload is coding-agent RL rollouts and benchmarks like SWE-bench, LiveCodeBench, and Terminal-Bench.
+      </p>
+      <p>
+        Three things broke quickly when we first tried standard container tooling on this workload:
+      </p>
+      <ol>
+        <li>A single SWE-bench rollout reads roughly 4% to 13% of the rootfs. Pulling and unpacking full OCI tarballs spends most of its time downloading and writing files the test suite never opens.</li>
+        <li>Launching a few thousand sandboxes at once hits subprocess overhead (<code>ip</code>, <code>nft</code>, loop device allocation) and BPF program-load limits well before host CPU or memory runs out.</li>
+        <li>Multi-turn rollouts sit idle ~90% of the time waiting for model generation, so containers have to freeze and release memory, yet grading still needs fast file reads from their rootfs.</li>
+      </ol>
+      <p>
+        The workspace sits at ~137k lines of Rust across 7 crates. The in-sandbox guest daemon (<code>stratabox-agent</code>) builds as a static <code>musl</code> ELF (<code>0 PT_INTERP</code>, <code>0 DT_NEEDED</code>) for <code>x86_64</code> and <code>aarch64</code> so it runs inside Alpine or <code>FROM scratch</code> images without touching guest libraries.
+      </p>
+
+      <h2 id="erofs-fuse">1. EROFS + /dev/fuse paging over HTTP Range</h2>
+      <p>
+        Each sandbox rootfs is a read-only stack of immutable <code>EROFS</code> layers mounted under kernel <code>overlayfs</code>:
+      </p>
+<pre><code>lowerdir=&lt;toolkit_K&gt;:...:&lt;workspace_N&gt;:...:&lt;base&gt;,upperdir=&lt;upper&gt;,workdir=&lt;work&gt;</code></pre>
+      <p>
+        We build each layer with <code>mkfs.erofs --blobdev=X --chunksize=262144 --ovlfs-strip=0</code>. That flag combination does two specific things: <code>--blobdev</code> splits compact inode/dentry metadata (<code>meta.erofs</code>) away from the 256 KiB-aligned data blob, and <code>--ovlfs-strip=0</code> preserves overlayfs whiteouts inside lower layers so <code>pack_diff</code> commits stay correct.
+      </p>
+      <p>
+        On Linux 6.12+ / 7.0+, <code>stratabox-storage</code> mounts <code>meta.erofs</code> directly from a regular file (no <code>/dev/loop</code> allocation) and attaches the chunk blob via a small <code>/dev/fuse</code> server in <code>crates/stratabox-storage/src/fuse_dev/</code>. Because <code>meta.erofs</code> is prefetched locally, <code>stat()</code> and directory scans trigger zero remote reads. When a process faults in file data, the FUSE worker fetches the missing 256 KiB slice via HTTP <code>Range: bytes=offset-end</code> (<code>206 Partial Content</code>) from local SharedDir/3FS, S3 (SigV4), plain HTTPS, or Hugging Face Hub (<code>hf://datasets/&lt;org&gt;/&lt;repo&gt;</code>), caching it in a refcount-pinned L2 LRU cache (evicting from 85% down to 70% while mounted layers stay pinned via <code>LayerPinGuard</code>).
+      </p>
+      <div class="note-box">
+        <p>
+          <strong>Hugging Face Hub file-count snag:</strong> storing one file per 256 KiB chunk hits Hugging Face's 10,000-files-per-directory cap fast. <code>stratabox layer publish-dir</code> writes 5 files per layer instead (<code>blobs/&lt;slug&gt;/{data.blob,blob_manifest.json}</code> and <code>layers/&lt;slug&gt;/{meta.erofs,layer_id.txt,layer_manifest.json}</code>) and serves 256 KiB slices out of <code>data.blob</code> via HTTP <code>Range</code>. Across 5 published datasets (2,675 tasks, 5.20 TiB logical rootfs compressed to 2.66 TiB EROFS), cold-booting 50 SWE-bench Verified sandboxes transfers 558.5 MiB instead of 151.5 GiB (99.64% less network traffic).
+        </p>
+      </div>
+
+      <h2 id="overlaybd-ublk">2. OverlayBD + Linux ublk via raw io_uring</h2>
+      <p>
+        Containers can mount <code>EROFS + overlayfs</code> directly, but Firecracker MicroVMs and QEMU FullVMs need a writable block device alongside read-only <code>virtio-pmem</code> DAX layers. In v0.2.0 we added a Rust OverlayBD volume engine and a Linux <code>ublk</code> driver under <code>crates/stratabox-storage/src/{overlaybd,ublk_dev}/</code>.
+      </p>
+      <p>
+        The storage stack has three pieces:
+      </p>
+      <ul>
+        <li><code>ZFile</code> v1 layers: 32 KiB <code>zstd</code> frames with raw fallback for incompressible blocks, zero-frame elision, a 64-bit jump table, and 256 KiB coalesced remote chunk reads against the same L2 cache.</li>
+        <li>A 4 KiB <code>LsmBlockIndex</code> stacking read-only extents and <code>Discard</code> tombstones underneath a WAL-backed <code>ActiveRwLayer</code> (<code>active_data.bin</code> + <code>active_index.wal</code>) that enforces physical dirty-byte quotas (<code>ENOSPC</code>) and hole-punches discards via <code>fallocate</code>.</li>
+        <li>A <code>ublk</code> driver in <code>ublk_dev/abi.rs</code> and <code>ublk_dev/uring.rs</code> that talks directly to <code>/dev/ublk-control</code> and <code>/dev/ublkcN</code> using <code>SYS_io_uring_setup</code> / <code>SYS_io_uring_enter</code> with <code>SQE128</code>, <code>CQE32</code>, and <code>IORING_OP_URING_CMD</code> (plus <code>UBLK_F_USER_RECOVERY</code> so daemon upgrades can reattach live block devices).</li>
+      </ul>
+<pre><code>// crates/stratabox-storage/src/ublk_dev/mod.rs
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BlockBackendMode {
+    #[default]
+    Auto,         // prefer /dev/ublkbN, fall back to /dev/loopN + FuseServer
+    UblkOnly,
+    LoopFuseOnly,
+}
+
+pub enum ManagedBlockDevice {
+    Ublk(UblkDevice),
+    LoopFuse(LoopFuseBlockDevice),
+}
+
+// crates/stratabox-storage/src/ublk_dev/abi.rs
+const fn ioc(dir: u32, ty: u8, nr: u32, size: usize) -&gt; u32 {
+    (dir &lt;&lt; IOC_DIRSHIFT)
+        | ((ty as u32) &lt;&lt; IOC_TYPESHIFT)
+        | (nr &lt;&lt; IOC_NRSHIFT)
+        | ((size as u32) &lt;&lt; IOC_SIZESHIFT)
+}</code></pre>
+      <p class="code-caption">
+        <a href="https://github.com/stratabox/stratabox/blob/v0.2.0/crates/stratabox-storage/src/ublk_dev/mod.rs"><code>ublk_dev/mod.rs</code></a> and <a href="https://github.com/stratabox/stratabox/blob/v0.2.0/crates/stratabox-storage/src/ublk_dev/abi.rs"><code>ublk_dev/abi.rs</code></a>. Every UAPI struct carries compile-time size/offset assertions against the Linux headers.
+      </p>
+      <p>
+        Tracking dirty blocks in <code>ActiveRwLayer</code> (and recording sidecar state in <code>overlaybd_volume.json</code>) pays off during VM snapshotting: <code>firecracker/snapshot/disk_sparse.rs</code> exports only modified <code>[offset, len)</code> ranges plus <code>SEEK_DATA</code>/<code>SEEK_HOLE</code> extents, leaving untouched LBAs as sparse holes with zero cold remote reads. On hosts without <code>ublk_drv</code> loaded, <code>ManagedBlockDevice</code> falls back to <code>/dev/loopN</code> + <code>/dev/fuse</code> while keeping the same Prometheus block I/O metrics.
+      </p>
+
+      <h2 id="global-ebpf">3. One global cgroup v2 eBPF pair with HASH_OF_MAPS</h2>
+      <p>
+        Spawning <code>ip</code> and <code>nft</code> per container, or loading a fresh eBPF program per cgroup, becomes a bottleneck once you cross a few thousand containers per host. We replaced all per-container networking commands with direct <code>AF_NETLINK (NETLINK_ROUTE)</code> calls, bootstrapped host NAT once per node inside a <code>OnceLock</code>, and moved egress filtering to a single global pair of cgroup v2 eBPF programs attached to the parent cgroup (<code>/sys/fs/cgroup/stratabox</code>).
+      </p>
+      <p>
+        The four attached hooks are <code>BPF_CGROUP_INET4_CONNECT</code>, <code>BPF_CGROUP_UDP4_SENDMSG</code>, <code>BPF_CGROUP_INET6_CONNECT</code>, and <code>BPF_CGROUP_UDP6_SENDMSG</code>. On each socket call, the generated BPF bytecode calls <code>bpf_get_current_cgroup_id()</code>, looks up that sandbox's inner <code>BPF_MAP_TYPE_LPM_TRIE</code> inside an outer <code>BPF_MAP_TYPE_HASH_OF_MAPS</code>, and returns <code>0</code> (deny) on an LPM miss. Loopback is allowed; cloud IMDS (<code>169.254.0.0/16</code>), private RFC1918/sibling subnets, and IPv4-mapped IPv6 addresses (<code>::ffff:a.b.c.d</code>) are dropped before any allowlist entry is checked.
+      </p>
+      <p>
+        Creating a container or hot-updating rules through <code>PATCH /v1/sandboxes/{id}/network_rules</code> never calls <code>BPF_PROG_LOAD</code>. It only creates a small inner LPM map and swaps its fd into the outer map:
+      </p>
+<pre><code>// crates/stratabox-sandbox/src/network/ebpf/global_mgr.rs
+fn create_inner_v4_lpm_map() -&gt; ApiResult&lt;OwnedFd&gt; {
+    create_bpf_map(
+        BPF_MAP_TYPE_LPM_TRIE,
+        std::mem::size_of::&lt;LpmIpv4Key&gt;() as u32,
+        std::mem::size_of::&lt;GlobalLpmRuleVal&gt;() as u32,
+        INNER_LPM_MAX_ENTRIES,
+        BPF_F_NO_PREALLOC,
+    )
+}
+
+pub struct ParentCgroupEbpf {
+    parent_dir: PathBuf,
+    parent_dir_fd: OwnedFd,
+    outer_v4_map_fd: OwnedFd,
+    outer_v6_map_fd: OwnedFd,
+    connect4_prog_fd: OwnedFd,
+    // ...
+}</code></pre>
+      <p class="code-caption">
+        <a href="https://github.com/stratabox/stratabox/blob/v0.2.0/crates/stratabox-sandbox/src/network/ebpf/global_mgr.rs"><code>network/ebpf/global_mgr.rs</code></a> and the LPM-miss deny path in <a href="https://github.com/stratabox/stratabox/blob/v0.2.0/crates/stratabox-sandbox/src/network/ebpf/prog/mod.rs#L104-L110"><code>ebpf/prog/mod.rs</code></a>. Firecracker and QEMU backends compile the same policy into host-side per-TAP <code>nftables</code>.
+      </p>
+
+      <h2 id="openat2">4. Reading frozen containers with SYS_openat2</h2>
+      <p>
+        When <code>idle_auto_pause_ms</code> triggers, <code>stratabox-edge</code> freezes the container via <code>cgroup.freeze</code> and pushes cold pages out with <code>MADV_PAGEOUT</code> and <code>memory.reclaim</code>. If an evaluation harness then asks to read <code>/workspace/patch.diff</code>, waking the container and faulting swapped memory back in just to read a 4 KiB diff wastes both latency and RAM.
+      </p>
+      <p>
+        For <code>Paused</code> containers, host file routes open paths directly inside the container's <code>merged_dir</code> using Linux <code>SYS_openat2</code> with <code>RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS</code>. The kernel resolves symlinks relative to the root dirfd so a malicious symlink like <code>/workspace/patch.diff -&gt; /etc/shadow</code> stays inside the container rootfs instead of escaping to the host. Reads take ~0.1 ms and keep the container frozen (<code>x-stratabox-auto-resumed: false</code>).
+      </p>
+<pre><code>// crates/stratabox-edge/src/service/frozen_fs/openat2.rs
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+struct OpenHow {
+    flags: u64,
+    mode: u64,
+    resolve: u64,
+}
+
+pub(super) fn sys_openat2_in_root(
+    root_fd: BorrowedFd&lt;'_&gt;,
+    rel_cpath: &amp;CStr,
+    flags: u64,
+    create_mode: u64,
+    extra_resolve: u64,
+) -&gt; io::Result&lt;OwnedFd&gt; {
+    let has_creat = (flags &amp; (libc::O_CREAT as u64)) != 0;
+    let how = OpenHow {
+        flags: flags | (libc::O_CLOEXEC as u64),
+        mode: if has_creat { create_mode &amp; 0o7777 } else { 0 },
+        resolve: RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS | extra_resolve,
+    };
+    // Retry transient EAGAIN when concurrent host mount-table updates
+    // invalidate a LOOKUP_IN_ROOT RCU/seqlock path walk (openat2(2)).
+    for _ in 0..8 {
+        let rc = unsafe {
+            libc::syscall(
+                libc::SYS_openat2,
+                root_fd.as_raw_fd(),
+                rel_cpath.as_ptr(),
+                &amp;how as *const OpenHow,
+                std::mem::size_of::&lt;OpenHow&gt;(),
+            )
+        };
+        if rc &gt;= 0 {
+            return Ok(unsafe { OwnedFd::from_raw_fd(rc as i32) });
+        }
+        let err = io::Error::last_os_error();
+        if err.raw_os_error() != Some(libc::EAGAIN) {
+            return Err(err);
+        }
+    }
+    Err(io::Error::from_raw_os_error(libc::EAGAIN))
+}</code></pre>
+      <p class="code-caption">
+        <a href="https://github.com/stratabox/stratabox/blob/v0.2.0/crates/stratabox-edge/src/service/frozen_fs/openat2.rs"><code>frozen_fs/openat2.rs</code></a>. We hit that <code>-EAGAIN</code> case under load: if another thread mounts or unmounts an overlayfs while <code>LOOKUP_IN_ROOT</code> is walking the path, the kernel bails out with <code>EAGAIN</code> and expects userspace to retry.
+      </p>
+
+      <h2 id="benchmarks">5. Numbers from a 10-node cluster</h2>
+      <p>
+        We ran scale tests on 10 GCP Spot nodes (<code>10 &times; n2-standard-16</code> = 160 Edge vCPUs, 640 GiB Edge RAM, nested KVM) plus one 16-vCPU stateless <code>stratabox-control</code> node on Ubuntu 24.04 (<code>Linux 7.0.0-1018-gcp</code>, Firecracker <code>v1.18.0</code> with a custom 15.75 MiB guest kernel, QEMU <code>8.2.2</code>):
+      </p>
+
+      <figure class="figure-card">
+        <img src="../../assets/benchmark-overview.svg" alt="StrataBox 10-Edge GCP Spot Cluster Benchmark Overview">
+        <figcaption>10-node cluster results across all four backends (full methodology and raw metrics in <code>docs/gcp_loadtest_report.md</code>).</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Backend</th>
+              <th>Peak Live / Scale</th>
+              <th>Burst Rate / QPS</th>
+              <th>Host RAM / Instance</th>
+              <th>Pause &rarr; Auto-Resume p50</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>FnCall</code></td>
+              <td>105,000 calls (2,048 conc.)</td>
+              <td>56,104 QPS (0.47 ms server mean)</td>
+              <td>Fixed warm pool</td>
+              <td>Stateless</td>
+            </tr>
+            <tr>
+              <td><code>Container</code></td>
+              <td>40,000 / 40,000 (1.00x skew)</td>
+              <td>1,068.7 /s (4k) &middot; 477.9 /s (40k)</td>
+              <td>~13 MiB</td>
+              <td>357 ms &rarr; 2.0 ms</td>
+            </tr>
+            <tr>
+              <td><code>MicroVm</code> (clone)</td>
+              <td>4,535 live (256 MiB spec)</td>
+              <td>189.5 /s (1k) &middot; 567 ms p50 (4k)</td>
+              <td>~19 MiB (7.3x less than cold)</td>
+              <td>631 ms &rarr; 218.5 ms (100% RAM freed)</td>
+            </tr>
+            <tr>
+              <td><code>FullVm</code></td>
+              <td>1,600 / 1,600 (512 MiB spec)</td>
+              <td>39.8 /s (900) &middot; 22.1 /s (1.6k)</td>
+              <td>~265 MiB</td>
+              <td>973 ms &rarr; 241.5 ms</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="limits">6. Rough edges and limits</h2>
+      <p>
+        A few constraints to know before trying this on your own machines:
+      </p>
+      <ul>
+        <li>Linux 6.12+ (<code>x86_64</code> or <code>aarch64</code>) and <code>root</code> / <code>CAP_SYS_ADMIN</code> on Edge hosts are required for file-backed EROFS, cgroup v2 eBPF, <code>openat2</code>, <code>ublk</code>, and KVM. On macOS, run inside OrbStack or Lima.</li>
+        <li>Talking to the kernel directly means ~600 <code>unsafe</code> blocks across the workspace (<code>bpf</code>, <code>io_uring</code>, <code>openat2</code>, <code>clone</code>, <code>pivot_root</code>, and <code>dlopen</code> for <code>libsqlite3</code>). That removes C build dependencies and keeps <code>stratabox-agent</code> statically linked, at the cost of a larger unsafe audit surface.</li>
+        <li><code>CreateSandboxRequest::default()</code> uses <code>Container</code> for single-tenant RL density. Containers still share the host kernel and do not yet enable <code>CLONE_NEWUSER</code>, so untrusted multi-tenant workloads belong on <code>MicroVm</code> with <code>--firecracker-jailer-mode required</code>.</li>
+        <li>IAM currently stores state in embedded SQLite WAL (fine for single-active control planes; multi-replica PostgreSQL HA and native Control&harr;Edge mTLS are still on the roadmap). Environment secrets are injected via <code>env</code> (<code>env-in</code>) rather than an outbound credential-swapping proxy.</li>
+      </ul>
+
+      <h3>Quick test on Linux</h3>
+<pre><code>curl -fsSL https://stratabox.github.io/install.sh | sh
+export STRATABOX_REMOTE_URI="hf://datasets/stratabox/swebench-verified-erofs"
+stratabox cluster --edges 1</code></pre>
+      <p>
+        Prebuilt binaries (<code>x86_64</code> and <code>aarch64</code>, with <code>SHA256SUMS.txt</code>) are on <a href="https://github.com/stratabox/stratabox/releases/tag/v0.2.0">GitHub Releases</a>. Official Rust, Python, Go, and TypeScript SDKs plus <a href="https://github.com/stratabox/stratabox/tree/main/integrations/verl"><code>verl</code></a> and <a href="https://github.com/stratabox/stratabox/tree/main/integrations/harbor">Harbor</a> integrations are in the repo.
+      </p>
+
+      <footer class="article-footer">
+        <span>StrataBox &middot; MIT OR Apache-2.0</span>
+        <span>
+          <a href="https://github.com/stratabox/stratabox">GitHub</a> &middot;
+          <a href="https://github.com/stratabox/stratabox/blob/main/docs/architecture.md">Architecture</a> &middot;
+          <a href="../../">Home</a>
+        </span>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
