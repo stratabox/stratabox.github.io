@@ -176,8 +176,9 @@
           filename: "install_python.sh",
           code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
 curl -fsSL https://stratabox.github.io/install.sh | sh
-# Optional: build from source with Cargo instead
-# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+stratabox doctor
+# Optional: build from source instead (includes static musl agent)
+# make build
 
 # 2. Install the official Python SDK (requires Python 3.11+)
 pip install stratabox
@@ -189,8 +190,9 @@ pip install stratabox
           filename: "install_rust.sh",
           code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
 curl -fsSL https://stratabox.github.io/install.sh | sh
-# Optional: build from source with Cargo instead
-# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+stratabox doctor
+# Optional: build from source instead (includes static musl agent)
+# make build
 
 # 2. Add the official async Rust SDK to your Cargo project
 cargo add stratabox-sdk tokio --features tokio/rt-multi-thread,tokio/macros`,
@@ -200,8 +202,9 @@ cargo add stratabox-sdk tokio --features tokio/rt-multi-thread,tokio/macros`,
           filename: "install_go.sh",
           code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
 curl -fsSL https://stratabox.github.io/install.sh | sh
-# Optional: build from source with Cargo instead
-# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+stratabox doctor
+# Optional: build from source instead (includes static musl agent)
+# make build
 
 # 2. Install the zero-dependency Go SDK (Go 1.22+)
 go get github.com/stratabox/stratabox-sdk-go`,
@@ -211,8 +214,9 @@ go get github.com/stratabox/stratabox-sdk-go`,
           filename: "install_ts.sh",
           code: `# 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
 curl -fsSL https://stratabox.github.io/install.sh | sh
-# Optional: build from source with Cargo instead
-# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+stratabox doctor
+# Optional: build from source instead (includes static musl agent)
+# make build
 
 # 2. Install the zero-dependency TypeScript / JS SDK (Node.js 20+)
 npm install @stratabox/sdk`,
@@ -428,11 +432,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-proto",
       en: {
         summary:
-          "Shared wire DTOs, typed error catalog, zero-alloc SandboxId codec, length-prefixed binary RPC framing, and core async traits.",
+          "Shared wire DTOs, zero-alloc SandboxId codec, 8-byte binary trailer RPC framing, crypto/SigV4/WS primitives, UFFD/block telemetry contracts, and Prometheus builders.",
       },
       zh: {
         summary:
-          "共享线缆 DTO、错误码体系、零分配 SandboxId 编解码器、二进制长度前缀 RPC 帧协议与核心异步 Trait。",
+          "共享线缆 DTO、零分配 SandboxId 编解码器、8 字节二进制尾帧 RPC、加密/SigV4/WebSocket 原语、UFFD 与块存储遥测契约及 Prometheus 构建器。",
       },
     },
     {
@@ -440,11 +444,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-agent",
       en: {
         summary:
-          "Static musl in-sandbox daemon housing the aether UDS/AF_VSOCK multiplexer, chronus stateful session workers, and built-in POSIX sh fallback.",
+          "Static musl in-sandbox daemon housing the aether UDS/AF_VSOCK multiplexer, chronus stateful session workers, WebSocket PTY master, TcpTunnel, and POSIX sh fallback.",
       },
       zh: {
         summary:
-          "全静态 musl 沙箱内代理，集成 aether 多路复用器、chronus 每会话有状态工作进程及零依赖 POSIX sh 兜底。",
+          "全静态 musl 沙箱内代理，集成 aether 多路复用器、chronus 每会话有状态工作进程、WebSocket PTY 终端、TcpTunnel 端口桥接及 POSIX sh 兜底。",
       },
     },
     {
@@ -452,11 +456,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-storage",
       en: {
         summary:
-          "Loop-free EROFS/OverlayFS composition, pure-Rust /dev/fuse (fuse.stratabox) 256 KiB pager with L2 cache, VM CoW blocks, compaction, and pack_diff.",
+          "Loop-free EROFS/OverlayFS, pure-Rust OverlayBD (ZFile + LSM-Tree + WAL ActiveRwLayer) + ublk (io_uring/LoopFuse) VM CoW disks, hf:///s3:// 256 KiB pager + L2 evictor, and scrubbed pack_diff.",
       },
       zh: {
         summary:
-          "无 loop 原生 EROFS/OverlayFS 分层组合、纯 Rust /dev/fuse 256 KiB 按需分页与 L2 缓存、虚拟机 CoW 块引擎及脱敏 pack_diff。",
+          "无 Loop 原生 EROFS/OverlayFS、纯 Rust OverlayBD（ZFile + LSM-Tree + WAL ActiveRwLayer）+ ublk（io_uring/LoopFuse）VM 块盘、hf:///s3:// 256 KiB 分页与 L2 驱逐及脱敏 pack_diff。",
       },
     },
     {
@@ -464,11 +468,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-sandbox",
       en: {
         summary:
-          "Four execution backends (fncall, container, firecracker, vm), cgroup v2 freeze/reclaim, bpf(2) eBPF + nftables firewall, MAC/Seccomp, and PR_SCHED_CORE.",
+          "Four backends on x86_64 & aarch64, OverlayBdSandboxSidecar dirty-range VM snapshots, node UFFD telemetry aggregation, global HASH_OF_MAPS eBPF + Netlink, GPU/MIG, and PR_SCHED_CORE.",
       },
       zh: {
         summary:
-          "四大执行后端（fncall、container、firecracker、vm）、cgroup v2 冻结回收、原生 eBPF + nftables 防火墙、MAC/Seccomp 与核调度。",
+          "双架构（x86_64/aarch64）四大后端、OverlayBdSandboxSidecar 脏区间 VM 快照、节点级 UFFD 缺页遥测聚合、全局 HASH_OF_MAPS eBPF + Netlink、GPU/MIG 与核调度。",
       },
     },
     {
@@ -476,11 +480,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-edge",
       en: {
         summary:
-          "Node daemon with RAII admission, state.json hot-upgrade re-attach, zero-wake openat2 frozen FS, WebSocket PTY, direct-Edge sbxt1.* tickets, and L7 Time-Machine.",
+          "Node daemon with RAII admission, native Prometheus /metrics (lifecycle, L2 cache, ublk/OverlayBD block I/O & UFFD), state.json hot-upgrade, frozen openat2 FS, WS PTY, fork, and L7 Time-Machine.",
       },
       zh: {
         summary:
-          "节点守护进程：RAII 准入控制、state.json 不断连热升级重纳管、冻结态 openat2 零唤醒读写、WebSocket PTY、sbxt1.* 直传票据与 L7 时间机器。",
+          "节点守护进程：RAII 准入、原生 Prometheus /metrics（生命周期、L2 缓存、ublk/OverlayBD 块存储与 UFFD 遥测）、state.json 热升级、冻结态 openat2、WS PTY、fork 与 L7 时间机器。",
       },
     },
     {
@@ -500,11 +504,11 @@ await group.resumeAll({ concurrency: 8 });`,
       path: "crates/stratabox-daemon",
       en: {
         summary:
-          "Unified stratabox CLI (cluster, ssh, fork, snapshot, layer publish-dir/import-oci, bench, doctor) and cluster preflight diagnostics.",
+          "Unified stratabox CLI (cluster, ssh, fork, snapshot, layer publish-dir/import-oci, bench, doctor with ublk/jailer checks) and cluster preflight diagnostics.",
       },
       zh: {
         summary:
-          "统一 stratabox CLI（cluster、ssh 终端、fork、snapshot、layer publish-dir/import-oci、bench、doctor）与宿主环境自检套件。",
+          "统一 stratabox CLI（cluster、ssh 终端、fork、snapshot、layer publish-dir/import-oci、bench 及含 ublk/jailer 检查的 doctor 宿主自检套件）。",
       },
     },
     {

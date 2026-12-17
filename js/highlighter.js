@@ -17,7 +17,7 @@
     /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(import|from|export|async|await|using|const|let|var|function|return|new|if|else|for|of|in|true|false|null|undefined)\b|\b(\d+(?:_\d+)*(?:\.\d+)?)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b([a-z_$][A-Za-z0-9_$]*)(?=\s*\()/g;
 
   const BASH_TOKEN_RE =
-    /(#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(--[A-Za-z0-9][A-Za-z0-9_-]*)|(\s)(-[a-zA-Z])(?=\s|$)|\b(cargo|pip|go|npm|stratabox-daemon|cluster|control|edge|layer|bench|build|install|add|get|import-oci)\b|\b(\d+(?:\.\d+)?)\b/g;
+    /(#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(--[A-Za-z0-9][A-Za-z0-9_-]*)|(\s)(-[a-zA-Z]+)(?=\s|$)|\b(curl|sh|export|make|cargo|pip|go|npm|hf|python3|stratabox-daemon|stratabox|cluster|control|edge|layer|bench|build|install|add|get|doctor|ssh|fork|snapshot|publish-dir|import-oci|upload-large-folder)\b|\b(\d+(?:\.\d+)?)\b/g;
 
   function highlightCode(source, lang) {
     const escapeHtml = App.escapeHtml;

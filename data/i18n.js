@@ -106,7 +106,7 @@
 
       "storage.title": "Load only the blocks each rollout touches",
       "storage.subtitle":
-        "Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks directly from hf:// or s3:// over HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -> 2.66 TiB) — saving 98.10%–99.90% of network I/O (99.64% on 50 SWE-bench Verified sandboxes).",
+        "Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks over hf:// or s3:// HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -> 2.66 TiB, 98.10%–99.90% saved), and back MicroVm/FullVm CoW disks with pure-Rust OverlayBD + ublk.",
       "storage.pillarsTitle": "Three storage primitives",
 
       "benchmarks.title": "Pack dense sandboxes without noisy neighbors",
@@ -160,7 +160,7 @@
 
       "storage.title": "只加载每次推理真正触及的数据块",
       "storage.subtitle":
-        "单次 Rollout 仅读取镜像 4.2%–13.3% 数据。原生支持 hf:// 与 s3:// HTTP Range 按 256 KiB 直拉，覆盖 5 套公开 EROFS 基准（2,675 任务，5.20 TiB -> 2.66 TiB），节省 98.10%–99.90% 网络带宽（50 个 SWE-bench Verified 沙箱省 99.64%）。",
+        "单次 Rollout 仅读取镜像 4.2%–13.3% 数据。原生支持 hf:// 与 s3:// HTTP Range 按 256 KiB 直拉 5 套公开 EROFS 基准（2,675 任务，5.20 TiB -> 2.66 TiB，省 98.10%–99.90% 带宽），并以纯 Rust OverlayBD + ublk 承载 MicroVm/FullVm 块盘。",
       "storage.pillarsTitle": "三大核心存储原语",
 
       "benchmarks.title": "高密度混部同时守住延迟确定性",
@@ -278,7 +278,7 @@
         specs: [
           { label: "Warm FnCall & scale", value: "56,104 QPS (< 5 ms hit) · 40,000 live containers" },
           { label: "Interactive & branching", value: "sandbox.fork + WebSocket PTY (stratabox ssh) + Preview URLs" },
-          { label: "Ecosystem & SDKs", value: "Py / Rust / Go / TS SDKs · verl & Harbor integrations" },
+          { label: "Observability & SDKs", value: "Prometheus /metrics (UFFD & ublk/OverlayBD) · 4 SDKs · verl / Harbor" },
         ],
       },
       zh: {
@@ -290,7 +290,7 @@
         specs: [
           { label: "FnCall 峰值与规模", value: "56,104 QPS（< 5 ms 热命中）· 40,000 实时容器" },
           { label: "交互调试与轨迹分叉", value: "sandbox.fork 平行分叉 + WebSocket PTY + 泛域名预览" },
-          { label: "训练生态与 SDK", value: "Py / Rust / Go / TS 四语言 SDK · verl & Harbor 集成" },
+          { label: "可观测性与生态 SDK", value: "Prometheus /metrics（UFFD 与 ublk/OverlayBD）· 四语言 SDK · verl / Harbor" },
         ],
       },
     },
@@ -298,26 +298,26 @@
       accent: COLORS.mid,
       en: {
         tab: "Composable storage",
-        title: "Zero-config hf:// & s3:// EROFS paging in 256 KiB chunks",
+        title: "Zero-config hf:// EROFS paging and native OverlayBD + ublk",
         summary:
-          "Point directly at hf:// or s3:// repositories: fuse.stratabox prefetches compact meta.erofs locally and HTTP-Range streams only touched 256 KiB chunks across 5 public EROFS suites (2,675 tasks, 3,878 layers), saving 98.10%–99.90% of cold-boot network I/O.",
-        flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (256 KiB L2) -> OverlayFS",
+          "Stream touched 256 KiB EROFS chunks from hf:// or s3:// across 5 public suites (2,675 tasks, 3,878 layers, 98.10%–99.90% saved), and back MicroVm and FullVm disks with pure-Rust OverlayBD (ZFile + LSM-Tree + WAL) over Linux ublk (io_uring / LoopFuse).",
+        flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (EROFS) & OverlayBD + ublk",
         specs: [
           { label: "5-suite hf:// cold boot", value: "98.10%–99.90% net saved (Verified: 558.5 MiB / 151.5 GiB, 9.7s LAN)" },
           { label: "5-suite EROFS corpus", value: "2,675 tasks · 3,878 layers: 5.20 TiB -> 2.66 TiB (LCB 144.95x)" },
-          { label: "Shared mount density", value: "Loop-free EROFS · 40,000 live containers (~13 MiB/ctr)" },
+          { label: "VM block & container density", value: "OverlayBD + ublk (io_uring/LoopFuse) · 40k containers (~13 MiB)" },
         ],
       },
       zh: {
         tab: "可组合存储",
-        title: "零配置 hf:// 与 s3:// 原生 EROFS 256 KiB 按需分页",
+        title: "零配置 hf:// EROFS 分页与原生 OverlayBD + ublk 块引擎",
         summary:
-          "零配置直连 hf:// 或 s3:// 仓库：fuse.stratabox 本地预取紧凑 meta.erofs 并通过 HTTP Range 按需拉取触及的 256 KiB 数据块，覆盖 5 套公开 EROFS 基准（2,675 任务、3,878 层），冷启动节省 98.10%–99.90% 网络带宽。",
-        flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (256 KiB L2) -> OverlayFS",
+          "零配置直连 hf:// 或 s3:// 按 256 KiB 分页拉取 5 套公开 EROFS 基准（2,675 任务、3,878 层，省 98.10%–99.90% 带宽），并为 MicroVm 与 FullVm 提供纯 Rust OverlayBD（ZFile + LSM-Tree + WAL）及 Linux ublk（io_uring / LoopFuse）块存储。",
+        flowStep: "hf:// / s3:// HTTP Range -> fuse.stratabox (EROFS) 与 OverlayBD + ublk",
         specs: [
           { label: "5 套基准 hf:// 冷启", value: "省 98.10%–99.90% 带宽（Verified: 558.5 MiB / 151.5 GiB，局域网 9.7 秒）" },
           { label: "5 套 EROFS 总集去重", value: "2,675 任务 · 3,878 层：5.20 TiB -> 2.66 TiB（LCB 144.95x）" },
-          { label: "共享挂载实测密度", value: "零 Loop EROFS · 40,000 实时容器（~13 MiB/容器）" },
+          { label: "VM 块存储与容器密度", value: "OverlayBD + ublk (io_uring/LoopFuse) · 40k 容器 (~13 MiB)" },
         ],
       },
     },

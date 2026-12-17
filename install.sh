@@ -23,7 +23,7 @@ StrataBox relies on Linux 6.12+ kernel primitives (erofs, cgroups v2, eBPF, KVM)
 
 Recommended on Apple Silicon / Intel Mac:
   1. Start an Ubuntu 24.04 Linux VM using OrbStack or Lima:
-       orb create ubuntu:24.04 stratabox && orb -m stratabox
+       orb create ubuntu:noble stratabox && orb -m stratabox
      or:
        limactl start template://ubuntu-24.04 && limactl shell ubuntu-24.04
      Then run the installer inside the VM:
@@ -58,6 +58,11 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 
+if ! command -v tar >/dev/null 2>&1; then
+  printf 'Error: tar is required to extract StrataBox release artifacts.\n' >&2
+  exit 1
+fi
+
 TMP_DIR=$(mktemp -d)
 cleanup() {
   rm -rf "${TMP_DIR}"
@@ -77,7 +82,7 @@ if [ -n "${RELEASE_BASE_URL}" ]; then
       exit 1
     fi
     TAG="${ARCHIVE#stratabox-}"
-    TAG="${TAG%-linux-"${ARCH}".tar.gz}"
+    TAG="${TAG%-linux-${ARCH}.tar.gz}"
   else
     TAG="${VERSION}"
     ARCHIVE="stratabox-${TAG}-linux-${ARCH}.tar.gz"
@@ -89,7 +94,7 @@ else
     case "${EFFECTIVE_URL}" in
       */tag/*)
         TAG="${EFFECTIVE_URL##*/tag/}"
-        TAG="${TAG%%[?#]*}"
+        TAG="${TAG%%[/?#]*}"
         ;;
     esac
     if [ -z "${TAG}" ] || [ "${TAG}" = "latest" ]; then
@@ -125,9 +130,15 @@ fi
 printf '%s\n' "${EXPECTED_LINE}" > "${TMP_DIR}/target.sha256"
 
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd "${TMP_DIR}" && sha256sum -c target.sha256 >/dev/null)
+  if ! (cd "${TMP_DIR}" && sha256sum -c target.sha256 >/dev/null); then
+    printf 'Error: SHA-256 checksum verification failed for %s\n' "${ARCHIVE}" >&2
+    exit 1
+  fi
 elif command -v shasum >/dev/null 2>&1; then
-  (cd "${TMP_DIR}" && shasum -a 256 -c target.sha256 >/dev/null)
+  if ! (cd "${TMP_DIR}" && shasum -a 256 -c target.sha256 >/dev/null); then
+    printf 'Error: SHA-256 checksum verification failed for %s\n' "${ARCHIVE}" >&2
+    exit 1
+  fi
 else
   printf 'Error: sha256sum or shasum is required to verify download checksum.\n' >&2
   exit 1

@@ -138,17 +138,17 @@ args = StrataBoxContainerRunArgs(
 )
 async with client.run_container(args) as sbx:
     print("Preview:", sbx.preview_url(8000))
-    async with await sbx.connect_pty(cols=120, rows=32) as pty:
+    async with sbx.connect_pty(cols=120, rows=32) as pty:
         await pty.send_stdin(b"pytest -q\\nexit\\n")
         await pty.wait()
     # Branch 4 isolated CoW trajectories in parallel
-    async with await sbx.fork(count=4) as branches:
+    async with sbx.fork(count=4) as branches:
         await branches.run_shell_all("git status -s")`,
         },
         rust: {
           filename: "container_fork_pty.rs",
           lang: "rust",
-          code: `use stratabox_sdk::{ContainerRunArgs, ForkOptions, PtyConnectOptions, QoSClass};
+          code: `use stratabox_sdk::{ContainerRunArgs, PtyConnectOptions, QoSClass};
 
 let args = ContainerRunArgs::new()
     .with_base_layer("swebench/base:ubuntu22")
@@ -159,13 +159,15 @@ let args = ContainerRunArgs::new()
     .with_blocked_repos(["django/django"]);
 
 let sbx = client.run_container(args).await?;
-println!("Preview: {}", sbx.preview_url(8000, None));
-let mut pty = sbx.connect_pty(PtyConnectOptions::new(120, 32)).await?;
-pty.send_stdin(b"pytest -q\nexit\n").await?;
+println!("Preview: {}", sbx.preview_url(8000));
+let pty = sbx.connect_pty(PtyConnectOptions::new().with_size(120, 32)).await?;
+pty.send_stdin(b"pytest -q\\nexit\\n").await?;
 
 // Branch 4 isolated CoW trajectories in parallel
-let branches = sbx.fork(ForkOptions::new(4)).await?;
-branches.stop_all(4).await?;
+let branches = sbx.fork(4).await?;
+for branch in &branches {
+    branch.stop().await?;
+}
 sbx.stop().await?;`,
         },
         go: {
@@ -184,13 +186,15 @@ if err != nil {
 }
 defer sbx.Close()
 
-fmt.Println("Preview:", sbx.PreviewURL(8000))
-pty, _ := sbx.ConnectPTY(ctx, &stratabox.PTYOptions{Cols: 120, Rows: 32})
-_ = pty.SendStdin(ctx, []byte("pytest -q\nexit\n"))
+previewURL, _ := sbx.PreviewURL(8000)
+fmt.Println("Preview:", previewURL)
+pty, _ := sbx.ConnectPTY(ctx, stratabox.WithPtySize(120, 32))
+defer pty.Close()
+_ = pty.SendStdin(ctx, []byte("pytest -q\\nexit\\n"))
 _, _ = pty.Wait(ctx)
 
 // Branch 4 isolated CoW trajectories in parallel
-branches, _ := sbx.Fork(ctx, &stratabox.ForkOptions{Count: 4})
+branches, _ := sbx.ForkGroup(ctx, 4)
 defer branches.Close()`,
         },
         ts: {
@@ -347,7 +351,7 @@ console.log("Restored:", res.stdout.trim());`,
         title: "Slim-kernel Firecracker KVM microVMs & snapshot clones",
         summary: "Custom 15.75 MiB 7.0.0-stratabox-microvm kernel (46 built-in drivers) and Power-of-k cached_snapshots routing deliver 189.5/s file-backed clones, 567 ms 4k p50, and ~19 MiB physical host RAM/VM across 4,535 live MicroVMs.",
         boundary: "Firecracker v1.18.0 + 15.75 MiB slim kernel + virtio-mmio + DAX",
-        storage: "File-backed snapshot clone (cached_snapshots Power-of-k) + EROFS DAX + CoW",
+        storage: "OverlayBD (ZFile + LSM-Tree) + ublk (io_uring/LoopFuse) + EROFS DAX + UFFD->file clone",
         control: "Firecracker vsock UDS multiplexed handshake",
         latency: "189.5/s clone (567 ms 4k p50) · 131.7/s slim cold · 218.5 ms batch resume",
         reclaim: "~19 MiB RAM/cloned VM (4,535 live) · ~63 MiB slim cold · 6.26 GiB batch freed",
@@ -356,7 +360,7 @@ console.log("Restored:", res.stdout.trim());`,
           host: "Firecracker v1.18+ VMM",
           channel: "vsock UDS multiplex",
           guest: "15.75M slim kernel + agent",
-          storage: "File clone + DAX + CoW",
+          storage: "OverlayBD + ublk + DAX",
         },
       },
       zh: {
@@ -364,7 +368,7 @@ console.log("Restored:", res.stdout.trim());`,
         title: "15.75 MiB 精简内核微虚拟机与跨节点快照克隆",
         summary: "搭载 15.75 MiB 7.0.0-stratabox-microvm 精简内核（46 项内建驱动）与 cached_snapshots Power-of-k 亲和路由，实现 189.5/s 文件快照克隆、4k 规模 567 ms p50，4,535 台并发下仅占 ~19 MiB 物理内存/VM。",
         boundary: "Firecracker v1.18.0 + 15.75 MiB 精简内核 + virtio-mmio + DAX",
-        storage: "跨节点文件快照克隆（cached_snapshots Power-of-k）+ EROFS DAX + CoW",
+        storage: "OverlayBD (ZFile + LSM-Tree) + ublk (io_uring/LoopFuse) + EROFS DAX + 跨节点快照克隆",
         control: "Firecracker vsock UDS 多路复用握手协议",
         latency: "克隆 189.5/s（4k p50 567 ms）· 精简冷启 131.7/s · 批量唤醒 218.5 ms",
         reclaim: "克隆 ~19 MiB 物理内存/VM (4,535 存活) · 冷启 ~63 MiB · 批量释放 6.26 GiB",
@@ -373,7 +377,7 @@ console.log("Restored:", res.stdout.trim());`,
           host: "Firecracker v1.18+ VMM",
           channel: "vsock UDS 多路复用",
           guest: "15.75M 精简内核 + 代理",
-          storage: "文件克隆 + DAX + CoW",
+          storage: "OverlayBD + ublk + DAX",
         },
       },
     },
@@ -464,7 +468,7 @@ console.log(res.stdout.trim());`,
         title: "Full QEMU/KVM virtualization with DRM graphics",
         summary: "Boot composable rootfs layers or full qcow2/raw OS disks on QEMU/KVM (q35,accel=kvm) with 16,384-CID RAII AF_VSOCK leases, scaling to 1,600 live 512 MiB VMs across 10 Edges (39.8/s peak, 167.6 ms fleet exec p99).",
         boundary: "QEMU/KVM (q35,accel=kvm) + virtio-pmem DAX + virtio-gpu-pci DRM",
-        storage: "Composable rootfs layers or full qcow2/raw OS disk + CoW block snapshots",
+        storage: "Composable rootfs or qcow2/raw OS disk + OverlayBD (ZFile + LSM) & ublk CoW snapshots",
         control: "Kernel /dev/vhost-vsock (AF_VSOCK, 16,384-CID RAII lease pool)",
         latency: "39.8/s burst (2,884 ms p50) · 167.6 ms exec p99 @ 1,600 live",
         reclaim: "~265 MiB RAM/VM (512M spec) · QMP pause + 241.5 ms auto-resume (8.56 GiB freed)",
@@ -473,7 +477,7 @@ console.log(res.stdout.trim());`,
           host: "QEMU/KVM (q35)",
           channel: "Kernel AF_VSOCK",
           guest: "Full OS + virtio-gpu DRM",
-          storage: "qcow2/raw disk + CoW snapshots",
+          storage: "OverlayBD + ublk / qcow2",
         },
       },
       zh: {
@@ -481,7 +485,7 @@ console.log(res.stdout.trim());`,
         title: "支持 DRM 图形渲染的完整 QEMU/KVM 虚拟机",
         summary: "基于 QEMU/KVM（q35,accel=kvm）启动分层根文件系统或完整 qcow2/raw 镜像，配备 16,384 容量 RAII AF_VSOCK 租约池，10 节点实测稳定运行 1,600 台 512 MiB 虚拟机（峰值 39.8/s，全量 exec p99 167.6 ms）。",
         boundary: "QEMU/KVM (q35,accel=kvm) + virtio-pmem DAX + virtio-gpu-pci DRM",
-        storage: "分层只读根文件系统或完整 qcow2/raw 磁盘镜像 + CoW 块快照",
+        storage: "分层只读根文件系统或完整 qcow2/raw 镜像 + OverlayBD (ZFile + LSM) 与 ublk CoW 快照",
         control: "内核 /dev/vhost-vsock 原生 AF_VSOCK（16,384 CID 租约池）",
         latency: "集群突发 39.8/s（p50 2,884 ms）· 1,600 并发 exec p99 167.6 ms",
         reclaim: "~265 MiB 物理内存/VM (512M 规格) · QMP 暂停 + 241.5 ms 唤醒（释放 8.56 GiB）",
@@ -490,7 +494,7 @@ console.log(res.stdout.trim());`,
           host: "QEMU/KVM (q35)",
           channel: "内核原生 AF_VSOCK",
           guest: "完整 OS + virtio-gpu DRM",
-          storage: "qcow2/raw 镜像 + CoW 快照",
+          storage: "OverlayBD + ublk / qcow2",
         },
       },
     },
@@ -548,7 +552,7 @@ console.log(res.stdout.trim());`,
         en: [
           "MicroVm",
           "Firecracker v1.18.0 + 15.75 MiB slim kernel + DAX",
-          "File snapshot clone (Power-of-k) + 256 KiB CoW",
+          "OverlayBD + ublk CoW + UFFD->file clone + DAX",
           "vsock UDS multiplex",
           "189.5/s clone · 4,535 live (~19 MiB/VM)",
           "Untrusted root, kernel security, Docker-in-VM",
@@ -556,7 +560,7 @@ console.log(res.stdout.trim());`,
         zh: [
           "MicroVm",
           "Firecracker v1.18.0 + 15.75 MiB 精简内核 + DAX",
-          "跨节点文件快照克隆 (Power-of-k) + CoW",
+          "OverlayBD + ublk CoW + 跨节点快照克隆 + DAX",
           "vsock UDS 多路复用",
           "克隆 189.5/s · 4,535 存活 (~19 MiB/VM)",
           "内核/Root 安全攻防、高危代码、Docker-in-VM",
@@ -568,7 +572,7 @@ console.log(res.stdout.trim());`,
         en: [
           "FullVm",
           "QEMU/KVM (q35) + virtio-pmem DAX + virtio-gpu DRM",
-          "Composable rootfs or full qcow2/raw disk",
+          "Composable rootfs or qcow2/raw + OverlayBD + ublk",
           "Kernel AF_VSOCK (16,384 CIDs)",
           "39.8/s · 1,600 live (167.6 ms exec p99)",
           "OSWorld/WebArena GUI, custom OS, DRM graphics",
@@ -576,7 +580,7 @@ console.log(res.stdout.trim());`,
         zh: [
           "FullVm",
           "QEMU/KVM (q35) + virtio-pmem DAX + virtio-gpu DRM",
-          "分层根或完整 qcow2/raw 磁盘",
+          "分层根或 qcow2/raw + OverlayBD + ublk",
           "内核 AF_VSOCK（16,384 CID）",
           "39.8/s · 1,600 存活 (exec p99 167.6 ms)",
           "OSWorld/WebArena 桌面代理、异构 OS、图形渲染",

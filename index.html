@@ -4,20 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StrataBox: Elastic Sandboxes Built for Agent Scale</title>
-  <meta name="description" content="Open-source high-density composable elastic sandbox platform in Rust with Python, Rust, Go, TypeScript SDKs, and verl/Harbor integrations. Stream 5 public hf:// EROFS suites (2,675 tasks, 98.10%–99.90% network saved; 50 SWE-bench Verified sandboxes in 9.7s), fork trajectories, attach via WebSocket PTY (stratabox ssh), and scale to 40,000 live containers and 4,535 Firecracker MicroVMs.">
+  <meta name="description" content="Open-source high-density composable elastic sandbox platform in Rust with Python, Rust, Go, TypeScript SDKs, and verl/Harbor integrations. Stream 5 public hf:// EROFS suites (2,675 tasks, 98.10%–99.90% network saved), back VMs with pure-Rust OverlayBD + ublk and Prometheus /metrics, fork trajectories, and scale to 40,000 live containers and 4,535 Firecracker MicroVMs.">
   <link rel="canonical" href="https://stratabox.github.io/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StrataBox">
   <meta property="og:url" content="https://stratabox.github.io/">
   <meta property="og:title" content="StrataBox — Elastic Sandboxes Built for Agentic RL Scale">
-  <meta property="og:description" content="Open-source Rust sandbox runtime inspired by DeepSeek DSec (arXiv:2609.22978): zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks, 98.10%–99.90% network saved), sandbox.fork branching, WebSocket PTY (stratabox ssh), wildcard preview URLs, L7 Time-Machine gateway, verl/Harbor adapters, 56,104 FnCall QPS, and 40,000 live containers.">
+  <meta property="og:description" content="Open-source Rust sandbox runtime inspired by DeepSeek DSec (arXiv:2609.22978): zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks), pure-Rust OverlayBD + ublk VM disks, UFFD/block Prometheus /metrics, sandbox.fork, WebSocket PTY (stratabox ssh), L7 Time-Machine gateway, verl/Harbor adapters, 56,104 FnCall QPS, and 40,000 live containers.">
   <meta property="og:image" content="https://stratabox.github.io/assets/og-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="StrataBox — High-density composable elastic sandbox infrastructure for agentic RL">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="StrataBox — Elastic Sandboxes Built for Agentic RL Scale">
-  <meta name="twitter:description" content="Open-source Rust sandbox runtime: zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks, 98.10%–99.90% network saved), sandbox.fork, WebSocket PTY (stratabox ssh), L7 Time-Machine gateway, verl/Harbor, 56,104 FnCall QPS, and 40,000 live containers.">
+  <meta name="twitter:description" content="Open-source Rust sandbox runtime: zero-config hf:// HTTP Range across 5 public EROFS suites (2,675 tasks), pure-Rust OverlayBD + ublk VM disks, Prometheus /metrics, sandbox.fork, WebSocket PTY, L7 Time-Machine gateway, 56,104 FnCall QPS, and 40,000 live containers.">
   <meta name="twitter:image" content="https://stratabox.github.io/assets/og-preview.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -148,7 +148,7 @@
               <dl class="stage-specs">
                 <div class="spec-row"><dt>Warm FnCall &amp; scale</dt><dd>56,104 QPS (&lt; 5 ms hit) · 40,000 live containers</dd></div>
                 <div class="spec-row"><dt>Interactive &amp; branching</dt><dd>sandbox.fork + WebSocket PTY (stratabox ssh) + Preview URLs</dd></div>
-                <div class="spec-row"><dt>Ecosystem &amp; SDKs</dt><dd>Py / Rust / Go / TS SDKs · verl &amp; Harbor integrations</dd></div>
+                <div class="spec-row"><dt>Observability &amp; SDKs</dt><dd>Prometheus /metrics (UFFD &amp; ublk/OverlayBD) · 4 SDKs · verl / Harbor</dd></div>
               </dl>
             </div>
           </div>
@@ -160,7 +160,7 @@
       <div class="container">
         <div class="section-header">
           <h2 data-i18n="backends.title">One runtime across four isolation boundaries</h2>
-          <p class="section-intro" data-i18n="backends.subtitle">Route stateless functions, stateful containers, Firecracker microVMs, and full KVM machines from official Python, Rust, Go, and TypeScript SDKs.</p>
+          <p class="section-intro" data-i18n="backends.subtitle">Route stateless functions, stateful containers, Firecracker microVMs, and full KVM machines with sandbox.fork, WebSocket PTY, preview URLs, and verl / Harbor RL integrations.</p>
         </div>
         <div id="backend-tabs" class="segmented-control" role="tablist" aria-label="Execution backends">
           <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" aria-controls="backend-explorer" data-backend="fncall">FnCall</button>
@@ -251,8 +251,8 @@ async with StrataBoxClient() as client:
               <tbody>
                 <tr class="is-highlight"><td>FnCall</td><td>Container slot + warm Python pool + GPU/MIG lease</td><td>Read-only rootfs + ephemeral tmpfs</td><td>Anonymous pipes</td><td>&lt; 5 ms warm · 56,104 QPS (1.00x skew)</td><td>OJ judges, snippets, GPU kernel benchmarks</td></tr>
                 <tr><td>Container</td><td>Namespaces + pivot_root + AppArmor + Landlock v8 + Seccomp + eBPF</td><td>Composable EROFS (256 KiB FUSE) + OverlayFS</td><td>Hidden UDS (--listen-fd 3)</td><td>1,068.7/s burst · 40,000 live (~13 MiB, 2.0 ms resume)</td><td>SWE-bench repair, multi-turn agents, builds</td></tr>
-                <tr><td>MicroVm</td><td>Firecracker v1.18.0 + 15.75 MiB slim kernel + DAX</td><td>File snapshot clone (Power-of-k) + 256 KiB CoW</td><td>vsock UDS multiplex</td><td>189.5/s clone · 4,535 live (~19 MiB/VM)</td><td>Untrusted root, kernel security, Docker-in-VM</td></tr>
-                <tr><td>FullVm</td><td>QEMU/KVM (q35) + virtio-pmem DAX + virtio-gpu DRM</td><td>Composable rootfs or full qcow2/raw disk</td><td>Kernel AF_VSOCK (16,384 CIDs)</td><td>39.8/s · 1,600 live (167.6 ms exec p99)</td><td>OSWorld/WebArena GUI, custom OS, DRM graphics</td></tr>
+                <tr><td>MicroVm</td><td>Firecracker v1.18.0 + 15.75 MiB slim kernel + DAX</td><td>OverlayBD + ublk CoW + UFFD-&gt;file clone + DAX</td><td>vsock UDS multiplex</td><td>189.5/s clone · 4,535 live (~19 MiB/VM)</td><td>Untrusted root, kernel security, Docker-in-VM</td></tr>
+                <tr><td>FullVm</td><td>QEMU/KVM (q35) + virtio-pmem DAX + virtio-gpu DRM</td><td>Composable rootfs or qcow2/raw + OverlayBD + ublk</td><td>Kernel AF_VSOCK (16,384 CIDs)</td><td>39.8/s · 1,600 live (167.6 ms exec p99)</td><td>OSWorld/WebArena GUI, custom OS, DRM graphics</td></tr>
               </tbody>
             </table>
           </div>
@@ -264,7 +264,7 @@ async with StrataBoxClient() as client:
       <div class="container">
         <div class="section-header">
           <h2 data-i18n="storage.title">Load only the blocks each rollout touches</h2>
-          <p class="section-intro" data-i18n="storage.subtitle">Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks directly from hf:// or s3:// over HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -&gt; 2.66 TiB) — saving 98.10%–99.90% of network I/O (99.64% on 50 SWE-bench Verified sandboxes).</p>
+          <p class="section-intro" data-i18n="storage.subtitle">Rollouts read 4.2% to 13.3% of an image. Stream 256 KiB chunks over hf:// or s3:// HTTP Range across 5 public EROFS suites (2,675 tasks, 5.20 TiB -&gt; 2.66 TiB, 98.10%–99.90% saved), and back MicroVm/FullVm CoW disks with pure-Rust OverlayBD + ublk.</p>
         </div>
         <div id="paging-tabs" class="segmented-control segmented-dark" role="tablist" aria-label="Layer loading mode">
           <button type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="paging-stage" data-mode="eager">Eager tar.gz pull</button>
@@ -309,9 +309,9 @@ async with StrataBoxClient() as client:
               <p class="pillar-detail">Verified across 5 public hf:// suites (2,675 tasks, 5.20 TiB -&gt; 2.66 TiB EROFS), saving 98.10%–99.90% cold-boot network transfer (e.g., 558.5 MiB / 151.5 GiB = 99.64% on 50 SWE-bench Verified sandboxes; 9.7s on LAN mirror), backed by an 85% -&gt; 70% L2 LRU evictor.</p>
             </article>
             <article class="pillar-item">
-              <h4 class="pillar-title">VM CoW blocks and scrubbed pack_diff</h4>
-              <p class="pillar-body">OverlayBD-style 256 KiB copy-on-write block devices back MicroVm and FullVm guests with sparse dirty tracking and incremental snapshots.</p>
-              <p class="pillar-detail">pack_diff removes caller-specified sensitive paths and build-time UID artifacts before sealing a writable upperdir into a reusable read-only EROFS layer.</p>
+              <h4 class="pillar-title">Native OverlayBD + ublk &amp; UFFD VM snapshots</h4>
+              <p class="pillar-body">Pure-Rust OverlayBD (ZFile + LSM-Tree + WAL ActiveRwLayer) over Linux ublk (io_uring / LoopFuse fallback) backs MicroVm &amp; FullVm CoW disks with zero-cold-read dirty-range snapshots.</p>
+              <p class="pillar-detail">Pairs with cross-node UFFD -&gt; file VM cloning (~19 MiB/VM), sandbox.fork(N), scrubbed pack_diff, and native Prometheus /metrics telemetry.</p>
             </article>
           </div>
         </div>
@@ -392,10 +392,10 @@ async with StrataBoxClient() as client:
             <button type="button" class="security-row is-active" role="tab" aria-selected="true" aria-controls="security-detail" data-security="ebpf">Global HASH_OF_MAPS cgroup v2 eBPF &amp; Netlink firewall</button>
             <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="timemachine">L7 Time-Machine anti-contamination gateway</button>
             <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="mac">AppArmor and Landlock ABI v8 confinement</button>
-            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="seccomp">Seccomp-BPF syscall and ioctl filter</button>
-            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="uds">Pre-pivot_root hidden control UDS</button>
-            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="proc">Masked /proc and read-only agent mount</button>
-            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="packdiff">Scrubbed pack_diff layer snapshots</button>
+            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="seccomp">Seccomp-BPF ioctl and escape syscall filter</button>
+            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="uds">Pre-pivot_root hidden control sockets and FD isolation</button>
+            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="proc">Masked /proc, bounded stdout, and fork-bomb containment</button>
+            <button type="button" class="security-row" role="tab" aria-selected="false" aria-controls="security-detail" data-security="packdiff">Scrubbed pack_diff environment snapshotting</button>
           </div>
           <div id="security-detail" class="security-detail" role="tabpanel">
             <h3 class="security-detail-title">Global HASH_OF_MAPS cgroup v2 eBPF &amp; Netlink firewall</h3>
@@ -408,7 +408,7 @@ async with StrataBoxClient() as client:
         </div>
         <div id="routing" class="routing-section">
           <h3 class="subsection-title" data-i18n="routing.title">Zero-state routing encoded in every sandbox ID</h3>
-          <p class="section-intro" data-i18n="routing.subtitle">ApiServer holds zero per-sandbox state. It extracts the owning edge node in O(1) with zero allocations and survives restarts without interrupting live sandboxes.</p>
+          <p class="section-intro" data-i18n="routing.subtitle">ApiServer holds zero per-sandbox state. It routes REST, zero-copy streams, WebSocket PTY, and wildcard {port}-{id} preview URLs in O(1) while surviving restarts with zero disruption.</p>
           <div class="routing-lab">
             <div id="routing-presets" class="segmented-control" role="group" aria-label="Sample sandbox IDs">
               <button type="button" class="seg-btn" data-preset="stratabox-edge01-fn-7a91c0">FnCall</button>
@@ -465,8 +465,9 @@ async with StrataBoxClient() as client:
           </div>
           <pre class="code-pre"><code id="qs-code"># 1. Install prebuilt stratabox, stratabox-daemon, and static musl stratabox-agent (Linux x86_64 / aarch64)
 curl -fsSL https://stratabox.github.io/install.sh | sh
-# Optional: build from source with Cargo instead
-# cargo build --locked --release -p stratabox-agent -p stratabox-daemon
+stratabox doctor
+# Optional: build from source instead (includes static musl agent)
+# make build
 
 # 2. Install the official Python SDK (requires Python 3.11+)
 pip install stratabox
@@ -482,22 +483,46 @@ pip install stratabox
                 <a class="sdk-repo-link" href="https://github.com/stratabox/stratabox-sdk-python" target="_blank" rel="noopener noreferrer">stratabox-sdk-python</a>
               </div>
               <code class="sdk-install-cmd">pip install stratabox</code>
-              <p class="sdk-summary">Async StrataBoxClient and event-loop-safe SyncStrataBoxClient for TRL, OpenRLHF, and Jupyter with PEP 561 typing and direct async with handles.</p>
+              <p class="sdk-summary">Async StrataBoxClient and event-loop-safe SyncStrataBoxClient for verl, Harbor, TRL, and OpenRLHF — with sandbox.fork(), WebSocket PTY, preview_url(), and direct-Edge streams.</p>
+            </article>
+            <article class="sdk-item">
+              <div class="sdk-item-head">
+                <h4 class="sdk-name">Rust</h4>
+                <a class="sdk-repo-link" href="https://github.com/stratabox/stratabox-sdk-rust" target="_blank" rel="noopener noreferrer">stratabox-sdk-rust</a>
+              </div>
+              <code class="sdk-install-cmd">cargo add stratabox-sdk</code>
+              <p class="sdk-summary">Self-contained async tokio and reqwest (rustls) client with zero C/OpenSSL dependencies, cancel-safe WebSocket PTY, sandbox.fork(), preview URLs, and direct-Edge tickets.</p>
+            </article>
+            <article class="sdk-item">
+              <div class="sdk-item-head">
+                <h4 class="sdk-name">Go</h4>
+                <a class="sdk-repo-link" href="https://github.com/stratabox/stratabox-sdk-go" target="_blank" rel="noopener noreferrer">stratabox-sdk-go</a>
+              </div>
+              <code class="sdk-install-cmd">go get github.com/stratabox/stratabox-sdk-go</code>
+              <p class="sdk-summary">Zero external dependencies on Go 1.22+ stdlib, context.Context first, race-verified SandboxGroup &amp; Fork(), RFC 6455 WebSocket PTY, PreviewURL, and direct-Edge streaming.</p>
+            </article>
+            <article class="sdk-item">
+              <div class="sdk-item-head">
+                <h4 class="sdk-name">TypeScript</h4>
+                <a class="sdk-repo-link" href="https://github.com/stratabox/stratabox-sdk-js" target="_blank" rel="noopener noreferrer">stratabox-sdk-js</a>
+              </div>
+              <code class="sdk-install-cmd">npm install @stratabox/sdk</code>
+              <p class="sdk-summary">Zero runtime dependencies on Node.js 20+, dual ESM and CJS with strict .d.ts types, sandbox.fork(), AsyncIterable WebSocket PTY, previewUrl(), and await using cleanup.</p>
             </article>
           </div>
         </div>
         <div class="subsection-block">
           <h3 class="subsection-title" data-i18n="quickstart.cratesTitle">Workspace architecture &amp; RL integrations</h3>
           <dl id="crate-list" class="crate-list">
-            <div class="crate-row"><dt><code>stratabox-proto</code></dt><dd>Shared wire DTOs, typed error catalog, O(1) SandboxId codec, 8-byte binary RPC framing, SigV4, and RFC 6455 WebSocket primitives.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-agent</code></dt><dd>Static musl in-sandbox daemon housing the aether UDS/AF_VSOCK multiplexer, chronus session worker, PTY master, and POSIX sh fallback.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-storage</code></dt><dd>Composable EROFS/OverlayFS engine, zero-config hf:// &amp; s3:// /dev/fuse 256 KiB pager with L2 cache, VM CoW blocks, and scrubbed pack_diff.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-sandbox</code></dt><dd>Four execution backends, sandbox.fork branching, global HASH_OF_MAPS eBPF firewall, GPU/MIG leasing, AppArmor/Landlock/Seccomp, and PR_SCHED_CORE QoS.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-edge</code></dt><dd>Node daemon with L7 Time-Machine anti-contamination gateway, WebSocket PTY &amp; port preview proxy, zero-downtime hot-upgrade, and auto-resume.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-control</code></dt><dd>Stateless control plane with hierarchical IAM quotas, Power-of-k-Choices placement, and zero-state O(1) ApiServer with wildcard preview &amp; WS relay.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-daemon</code></dt><dd>Composition root and unified CLI (cluster, control, edge, ssh, layer, doctor), OCI/directory chunked EROFS builder, and cluster preflight diagnostics.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-verl</code></dt><dd>Official ByteDance verl multi-turn agentic RL tool &amp; reward adapter with trajectory forking, GPU/MIG kernel scoring, and L7 Time-Machine anti-cheat.</dd></div>
-            <div class="crate-row"><dt><code>stratabox-harbor</code></dt><dd>Zero-fork Harbor evaluation integration supporting all four backends, hf:// &amp; custom OCI EROFS builds, fractional CPUs, and live firewall lockdown.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-proto</code></dt><dd>Shared wire DTOs, zero-alloc SandboxId codec, 8-byte binary trailer RPC framing, crypto/SigV4/WS primitives, UFFD/block telemetry contracts, and Prometheus builders.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-agent</code></dt><dd>Static musl in-sandbox daemon housing the aether UDS/AF_VSOCK multiplexer, chronus stateful session workers, WebSocket PTY master, TcpTunnel, and POSIX sh fallback.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-storage</code></dt><dd>Loop-free EROFS/OverlayFS, pure-Rust OverlayBD (ZFile + LSM-Tree + WAL ActiveRwLayer) + ublk (io_uring/LoopFuse) VM CoW disks, hf:///s3:// 256 KiB pager + L2 evictor, and scrubbed pack_diff.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-sandbox</code></dt><dd>Four backends on x86_64 &amp; aarch64, OverlayBdSandboxSidecar dirty-range VM snapshots, node UFFD telemetry aggregation, global HASH_OF_MAPS eBPF + Netlink, GPU/MIG, and PR_SCHED_CORE.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-edge</code></dt><dd>Node daemon with RAII admission, native Prometheus /metrics (lifecycle, L2 cache, ublk/OverlayBD block I/O &amp; UFFD), state.json hot-upgrade, frozen openat2 FS, WS PTY, fork, and L7 Time-Machine.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-control</code></dt><dd>Stateless O(1) ApiServer with SQLite WAL IAM, zero-copy stream passthrough, wildcard {port}-{id} HTTP/WS preview proxy, and Power-of-k snapshot placement.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-daemon</code></dt><dd>Unified stratabox CLI (cluster, ssh, fork, snapshot, layer publish-dir/import-oci, bench, doctor with ublk/jailer checks) and cluster preflight diagnostics.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-verl</code></dt><dd>Official ByteDance verl, Ray, OpenRLHF, and slime multi-turn RL adapter with OpenAI tool schemas, trajectory branching (sandbox.fork), and L7 cutoff enforcement.</dd></div>
+            <div class="crate-row"><dt><code>stratabox-harbor</code></dt><dd>Zero-fork Harbor framework integration supporting all four backends, custom OCI EROFS builds, fractional CPUs, and live firewall lockdown.</dd></div>
           </dl>
         </div>
       </div>
@@ -511,7 +536,7 @@ pip install stratabox
           <img src="assets/stratabox-icon.png" alt="StrataBox icon" class="brand-icon" width="34" height="34">
           <span class="brand-wordmark">stratabox</span>
         </a>
-        <p class="footer-tagline" data-i18n="footer.tagline">High-density, composable elastic sandbox infrastructure in Rust with official Python, Rust, Go, and TypeScript SDKs.</p>
+        <p class="footer-tagline" data-i18n="footer.tagline">High-density, composable elastic sandbox infrastructure in Rust with official Python, Rust, Go, and TypeScript SDKs plus verl &amp; Harbor integrations.</p>
         <nav class="footer-links" aria-label="Project documentation">
           <a href="https://github.com/stratabox/stratabox/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.docs">Architecture docs</a>
           <a href="https://github.com/stratabox/stratabox/blob/main/docs/gcp_loadtest_report.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.benchmarks">Cluster benchmark report</a>
